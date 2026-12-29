@@ -3394,5 +3394,49 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiMarketChangeIntelligence">
+ <h3>AI Market Change & Signal Reversal Intelligence</h3>
+ <div class="grid" id="marketChangeMetrics"></div>
+ <p id="marketChangeStatus">Loading market changes…</p>
+ <h4>Signal Reversals</h4>
+ <div id="marketReversals"></div>
+ <h4>New Signals</h4>
+ <div id="marketNewSignals"></div>
+ <h4>Removed Signals</h4>
+ <div id="marketRemovedSignals"></div>
+ <h4>Score Changes</h4>
+ <div id="marketScoreChanges"></div>
+</section>
+<script>
+/* AI_MARKET_CHANGE_INTELLIGENCE */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const render=(id,rows,fn,empty)=>{el(id).innerHTML=rows.length?rows.slice(0,30).map(fn).join(""):empty;};
+ async function load(){
+  try{
+   const r=await fetch("./data/market_changes.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market change report awaiting cloud scan");
+   const d=await r.json(),s=d.summary||{},c=d.latest_changes||{};
+   el("marketChangeMetrics").innerHTML=[
+    ["Current signals",s.current_signals],
+    ["New signals",s.new_signals],
+    ["Signal reversals",s.reversals],
+    ["Removed signals",s.removed_signals],
+    ["Score changes",s.score_changes],
+    ["History records",d.history_count]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("marketChangeStatus").textContent="Updated: "+d.generated_at+" · Baseline: "+(d.baseline_available?"Available":"Awaiting second snapshot");
+   render("marketReversals",c.reversals||[],x=>`<p>${esc(x.symbol)} (${esc(x.timeframe)}): ${esc(x.previous)} → <b>${esc(x.current)}</b></p>`,"No reversals detected.");
+   render("marketNewSignals",c.added||[],x=>`<p>${esc(x.symbol)} (${esc(x.timeframe)}): ${esc(x.side)}</p>`,"No new signals.");
+   render("marketRemovedSignals",c.removed||[],x=>`<p>${esc(x.symbol)} (${esc(x.timeframe)}): ${esc(x.side)}</p>`,"No removed signals.");
+   render("marketScoreChanges",c.score_changes||[],x=>`<p>${esc(x.symbol)} (${esc(x.timeframe)}): ${esc(x.previous)} → ${esc(x.current)}</p>`,"No score changes.");
+  }catch(e){el("marketChangeStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>

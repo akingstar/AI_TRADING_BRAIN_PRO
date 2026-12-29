@@ -50,6 +50,7 @@ jobs:
           python scripts/cloud_reliability_report.py
           python scripts/finalize_cloud_release.py
           python scripts/build_data_vault.py
+          python scripts/build_market_change_intelligence.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py
 
