@@ -275,6 +275,7 @@ for item in independent_records:
 by_asset_timeframe_direction = {
     key: {
         **summarize(rows),
+        "decisive_trades": sum(x.get("net_outcome") in ("WIN", "LOSS") for x in rows),
         "evidence_status": "SUPPORTED_SAMPLE" if sum(x.get("net_outcome") in ("WIN", "LOSS") for x in rows) >= 30 else "LIMITED_SAMPLE",
         "selection_method": "non_overlapping_per_asset_timeframe"
     }
