@@ -154,6 +154,13 @@ footer{border-top:1px solid #253750;margin-top:30px}
 #chartPrice{cursor:crosshair}
 @media(max-width:650px){.atbp-chart-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* ATBP_SIMPLE_SIGNAL_EXPLANATION */
+.atbp-signal-explain{min-width:105px;max-width:290px;white-space:normal;font-size:12px;line-height:1.5}
+.atbp-signal-explain summary{cursor:pointer;color:#82b8ff;font-weight:700}
+.atbp-signal-explain div{padding:4px 0;color:inherit}
+.atbp-signal-explain[open]{min-width:220px}
+
 /* ATBP_SIGNAL_OUTCOME_UI */
 #journalRows td{vertical-align:middle;white-space:nowrap}
 #journalRows td:nth-child(8){font-weight:800}
@@ -423,7 +430,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   <p id="message">Ready to scan live market data.</p>
   <div class="tablewrap">
   <table>
-    <thead><tr><th>PAIR</th><th>PRICE</th><th>24H %</th><th>RSI</th><th>EMA TREND</th><th>MACD</th><th>AI SCORE</th><th>SIGNAL</th><th>ACTION</th></tr></thead>
+    <thead><tr><th>PAIR</th><th>PRICE</th><th>24H %</th><th>RSI</th><th>EMA TREND</th><th>MACD</th><th>AI SCORE</th><th>SIGNAL</th><th>ACTION</th><th>WHY THIS RESULT?</th></tr></thead>
     <tbody id="markets"><tr><td colspan="9">Press SCAN MARKET to start.</td></tr></tbody>
   </table>
   </div>
@@ -798,7 +805,7 @@ function analyse(symbol,ticker,candles){
   let side='WAIT',score=Math.max(bull,bear);
   if(bull>=70&&bull>bear)side='CALL';
   if(bear>=70&&bear>bull)side='PUT';
-  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,score,side};
+  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side};
 }
 async function getJSON(url){
   const response=await fetch(url);
@@ -836,16 +843,31 @@ async function scan(){
   }finally{$('scanBtn').disabled=false}
 }
 function renderMarkets(){
-  $('markets').innerHTML=results.map((x,i)=>`<tr>
-    <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
-    <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
-    <td>${x.rsi.toFixed(1)}</td>
-    <td class="${x.trend==='BULL'?'green':'red'}">${x.trend}</td>
-    <td class="${x.macd>=0?'green':'red'}">${Number.isFinite(x.macd)?x.macd.toPrecision(4):'—'}</td>
-    <td>${x.score}/100</td>
-    <td class="signal ${x.side==='CALL'?'green':x.side==='PUT'?'red':''}">${x.side}</td>
-    <td>${x.side==='WAIT'?'—':`<button onclick="openTrade(${i})">DEMO ${x.side}</button>`}</td>
-  </tr>`).join('')||'<tr><td colspan="9">No market data.</td></tr>';
+  $('markets').innerHTML=results.map((x,i)=>{
+    const trendText=x.trend==='BULL'?'EMA 9 is above EMA 21 (bullish trend).':'EMA 9 is below EMA 21 (bearish trend).';
+    const momentumText=x.rsi>=52&&x.rsi<=70?'RSI supports bullish momentum.':x.rsi<=48&&x.rsi>=30?'RSI supports bearish momentum.':'RSI is outside the preferred momentum zone.';
+    const macdText=x.macd>0?'MACD is above its signal line (bullish confirmation).':x.macd<0?'MACD is below its signal line (bearish confirmation).':'MACD confirmation is neutral.';
+    const volumeText=x.volumeOk?'Current volume is at or above its recent average.':'Current volume is below its recent average; no volume bonus.';
+    const decisionText=x.side==='WAIT'?'WAIT: directional score did not reach 70 with a clear advantage.':x.side+' selected: directional score reached at least 70 and exceeded the opposite side.';
+    return `<tr>
+      <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
+      <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
+      <td>${x.rsi.toFixed(1)}</td>
+      <td class="${x.trend==='BULL'?'green':'red'}">${x.trend}</td>
+      <td class="${x.macd>=0?'green':'red'}">${Number.isFinite(x.macd)?x.macd.toPrecision(4):'—'}</td>
+      <td>${x.score}/100</td>
+      <td class="signal ${x.side==='CALL'?'green':x.side==='PUT'?'red':''}">${x.side}</td>
+      <td>${x.side==='WAIT'?'—':`<button onclick="openTrade(${i})">DEMO ${x.side}</button>`}</td>
+      <td><details class="atbp-signal-explain"><summary>Why ${x.side}?</summary>
+        <div><b>Decision:</b> ${decisionText}</div>
+        <div><b>Trend:</b> ${trendText}</div>
+        <div><b>RSI ${x.rsi.toFixed(1)}:</b> ${momentumText}</div>
+        <div><b>MACD:</b> ${macdText}</div>
+        <div><b>Volume:</b> ${volumeText}</div>
+        <div><b>Score:</b> ${x.score}/100 technical-rule score, not a win probability.</div>
+      </details></td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="10">No market data.</td></tr>';
 }
 let paper=JSON.parse(localStorage.getItem('atbp_paper')||'null')||{balance:10000,trades:[]};
 paper.balance=Number(paper.balance)||10000;
