@@ -2965,5 +2965,50 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiSignalQualityBoard">
+ <div class="top"><h3>AI Signal Quality & Risk Intelligence</h3><b id="qualityStatus">CONNECTING</b></div>
+ <div class="grid" id="qualityMetrics"></div>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Grade</th><th>Score</th><th>Direction</th><th>Risk</th><th>Stop Ref.</th><th>Target Ref.</th></tr></thead>
+   <tbody id="qualityRows"><tr><td colspan="7">Loading quality data…</td></tr></tbody>
+  </table>
+ </div>
+ <p style="font-size:12px;opacity:.7">Heuristic technical score, not a calibrated win probability. Stop/target values are ATR-based research references, not broker orders or personalized investment advice.</p>
+</section>
+<script>
+/* AI_SIGNAL_QUALITY_BOARD */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const num=v=>v==null?"—":Number(v).toLocaleString(undefined,{maximumFractionDigits:8});
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),q=d.signal_quality||{},entries=Object.entries(q.results||{});
+   const counts={A:0,B:0,C:0,D:0};
+   let high=0;
+   entries.forEach(([s,x])=>{if(counts[x.grade]!=null)counts[x.grade]++;if(x.risk_level==="HIGH")high++;});
+   $("qualityStatus").textContent=entries.length?"UPDATED":"NO DATA";
+   $("qualityMetrics").innerHTML=[
+    ["Assets",entries.length],["Grade A",counts.A],["Grade B",counts.B],
+    ["High risk",high],["Grade C/D",counts.C+counts.D]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   entries.sort((a,b)=>(b[1].quality_score||0)-(a[1].quality_score||0));
+   $("qualityRows").innerHTML=entries.length?entries.map(([symbol,x])=>
+    `<tr><td><b>${esc(symbol)}</b></td><td>${esc(x.grade)}</td><td>${esc(x.quality_score)}</td><td>${esc(x.direction)}</td><td>${esc(x.risk_level)}</td><td>${num(x.stop_reference)}</td><td>${num(x.target_reference)}</td></tr>`
+   ).join(""):'<tr><td colspan="7">No quality records available.</td></tr>';
+  }catch(e){
+   $("qualityStatus").textContent="UNAVAILABLE";
+   $("qualityRows").innerHTML=`<tr><td colspan="7">${esc(e.message)}</td></tr>`;
+  }
+ }
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
