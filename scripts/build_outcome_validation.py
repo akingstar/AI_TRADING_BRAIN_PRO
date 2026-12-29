@@ -118,12 +118,20 @@ def net_summary(rows):
     positive_total = sum(x for x in values if x > 0)
     negative_total = abs(sum(x for x in values if x < 0))
     profit_factor = round(positive_total / negative_total, 3) if negative_total else None
+    winning_values = [x for x in values if x > 0]
+    losing_values = [x for x in values if x < 0]
+    average_win = sum(winning_values) / len(winning_values) if winning_values else None
+    average_loss = sum(losing_values) / len(losing_values) if losing_values else None
+    payoff_ratio = round(average_win / abs(average_loss), 3) if average_win is not None and average_loss is not None and average_loss else None
     return {
         "net_wins": wins,
         "net_losses": losses,
         "net_draws": draws,
         "net_accuracy_percent": round(wins / decided * 100, 2) if decided else None,
         "average_net_return_percent": round(sum(values) / len(values), 5) if values else None,
+        "average_net_win_percent": round(average_win, 5) if average_win is not None else None,
+        "average_net_loss_percent": round(average_loss, 5) if average_loss is not None else None,
+        "net_payoff_ratio": payoff_ratio,
         "net_profit_factor": profit_factor
     }
 wins = sum(x.get("outcome") == "WIN" for x in completed)
