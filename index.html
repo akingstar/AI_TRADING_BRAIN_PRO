@@ -3480,5 +3480,38 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiLiquidityIntelligence">
+ <h3>AI Liquidity & Order Book Intelligence</h3>
+ <div class="grid" id="liquidityMetrics"></div>
+ <p id="liquidityStatus">Loading order-book intelligence…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Spread bps</th><th>Bid depth</th><th>Ask depth</th><th>Imbalance</th><th>Pressure</th></tr></thead>
+   <tbody id="liquidityRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/liquidity_intelligence.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for cloud liquidity scan");
+   const d=await r.json(),s=d.summary||{};
+   const items=[["Analyzed",s.symbols_analyzed],["Buy pressure",s.buy_pressure],["Sell pressure",s.sell_pressure],["Balanced",s.balanced],["Errors",s.errors]];
+   el("liquidityMetrics").innerHTML=items.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("liquidityStatus").textContent="Updated: "+d.generated_at+" · Source: "+d.source+" · Top 40 markets";
+   el("liquidityRows").innerHTML=(d.markets||[]).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.spread_bps)}</td><td>${esc(x.bid_depth_quote)}</td><td>${esc(x.ask_depth_quote)}</td><td>${esc(x.imbalance_pct)}%</td><td>${esc(x.status)}</td></tr>`
+   ).join("");
+  }catch(e){el("liquidityStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
