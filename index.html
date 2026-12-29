@@ -485,6 +485,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  <h4>Strategy Consensus Performance</h4>
  <div class="tablewrap"><table><thead><tr><th>Agreement</th><th>Completed</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiConsensusRows"><tr><td colspan="5">Collecting consensus outcomes.</td></tr></tbody></table></div>
  <p class="small">Consensus groups include only signals recorded with vote data. Older records are excluded. Historical results are not a future guarantee.</p>
+ <h4>Strategy Performance Ranking</h4>
+ <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Runs</th><th>Total Trades</th><th>Weighted Win Rate</th><th>Avg Profit Factor</th><th>Worst DD</th></tr></thead><tbody id="aiStrategyRankRows"><tr><td colspan="6">Run backtests to build rankings.</td></tr></tbody></table></div>
  <h4>Recent Strategy Backtests</h4>
  <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Asset / TF</th><th>Trades</th><th>Win Rate</th><th>Profit Factor</th><th>Max DD</th><th>Net P/L</th></tr></thead><tbody id="aiBacktestRows"><tr><td colspan="7">No saved backtests yet.</td></tr></tbody></table></div>
  <p class="small">Results are saved on this browser. Compare trade count, profit factor and drawdown alongside win rate; small samples can be misleading.</p>
@@ -1547,6 +1549,27 @@ function renderAiLearningDashboard(){
     backtests=JSON.parse(localStorage.getItem('atbp_strategy_backtests_v1')||'[]');
     if(!Array.isArray(backtests))backtests=[];
   }catch(e){backtests=[];}
+  const ranking=new Map();
+  for(const x of backtests){
+    const key=x.strategyName||x.strategy||'Unknown';
+    const g=ranking.get(key)||{runs:0,trades:0,wins:0,pf:[],worstDD:0};
+    const trades=Number(x.trades)||0;
+    g.runs++;
+    g.trades+=trades;
+    g.wins+=trades*(Number(x.winRate)||0)/100;
+    const pf=Number(x.profitFactor);
+    if(Number.isFinite(pf)&&pf>0&&pf<999)g.pf.push(pf);
+    g.worstDD=Math.max(g.worstDD,Number(x.maxDD)||0);
+    ranking.set(key,g);
+  }
+  el('aiStrategyRankRows').innerHTML=[...ranking.entries()]
+    .sort((a,b)=>(b[1].wins/(b[1].trades||1))-(a[1].wins/(a[1].trades||1)))
+    .map(([name,g])=>{
+      const rate=g.trades?g.wins/g.trades*100:0;
+      const avgPF=g.pf.length?g.pf.reduce((a,b)=>a+b,0)/g.pf.length:null;
+      return `<tr><td>${name}</td><td>${g.runs}</td><td>${g.trades}</td><td>${rate.toFixed(1)}%</td><td>${avgPF===null?'—':avgPF.toFixed(2)}</td><td>${g.worstDD.toFixed(2)}%</td></tr>`;
+    }).join('')||'<tr><td colspan="6">Run backtests to build rankings.</td></tr>';
+
   el('aiBacktestRows').innerHTML=backtests.slice(0,20).map(x=>{
     const pf=Number(x.profitFactor);
     const pfText=pf>=999?'∞':Number.isFinite(pf)?pf.toFixed(2):'—';
