@@ -2,43 +2,49 @@ import json, hashlib, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VAULT = ROOT / "data" / "vault"
 DATA = ROOT / "data"
+VAULT = DATA / "vault"
 index_file = VAULT / "index.json"
+
+if len(sys.argv) != 2:
+    raise SystemExit("Usage: python scripts/restore_market_snapshot.py VERSION_ID")
 
 if not index_file.exists():
     raise SystemExit("Vault index missing")
 
 index = json.loads(index_file.read_text())
-requested = sys.argv[1] if len(sys.argv) > 1 else ""
-if not requested:
-    raise SystemExit("Usage: python scripts/restore_market_snapshot.py VERSION")
-
-entry = next((x for x in index if x.get("version") == requested), None)
+entry = next((x for x in index if x.get("version") == sys.argv[1]), None)
 if not entry:
-    raise SystemExit("Requested version not found")
+    raise SystemExit("Requested snapshot not found")
 
-source = VAULT / f"{requested}.json"
+source = VAULT / f"{sys.argv[1]}.json"
+if not source.exists():
+    raise SystemExit("Snapshot file missing")
+
 snapshot = json.loads(source.read_text())
 market = snapshot.get("market")
 if not isinstance(market, dict):
-    raise SystemExit("Snapshot market payload invalid")
+    raise SystemExit("Invalid snapshot payload")
 
-raw = json.dumps(market, indent=2).encode()
-digest = hashlib.sha256(raw).hexdigest()
+if snapshot.get("hash_algorithm") != "sha256-canonical-json-v1":
+    raise SystemExit("Legacy snapshot has no compatible integrity proof; restore refused.")
 
-expected = hashlib.sha256(
-    json.dumps(market, separators=(",", ":")).encode()
-).hexdigest()
+canonical = json.dumps(
+    market, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+).encode()
+actual = hashlib.sha256(canonical).hexdigest()
 
-if expected != snapshot.get("sha256"):
-    raise SystemExit("Snapshot integrity check failed; restore aborted")
+if actual != snapshot.get("sha256") or actual != entry.get("sha256"):
+    raise SystemExit("Integrity verification failed; restore aborted.")
 
 target = DATA / "market.json"
-backup = DATA / "market.pre-restore.json"
+backup = DATA / ("market.pre-restore-" + sys.argv[1] + ".json")
 if target.exists():
     backup.write_bytes(target.read_bytes())
 
-target.write_text(json.dumps(market, indent=2))
-print("Restored:", requested)
+temporary = DATA / "market.restore.tmp"
+temporary.write_bytes(json.dumps(market, indent=2, ensure_ascii=False).encode())
+temporary.replace(target)
+
+print("Integrity verified. Snapshot restored:", sys.argv[1])
 print("Previous market data backup:", backup)
