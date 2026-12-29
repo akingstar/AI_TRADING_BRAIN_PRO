@@ -102,17 +102,29 @@ def atomic_json_write(path, payload):
 
 from datetime import datetime, timezone, timedelta
 
-BASE = "https://api.binance.com/api/v3"
-TIMEFRAMES = ["5m", "15m", "1h", "4h"]
-LIMIT = 20
+BASES = [
+    "https://data-api.binance.vision/api/v3",
+    "https://api.binance.com/api/v3",
+    "https://api1.binance.com/api/v3",
+]
 
 def api(path):
-    req = urllib.request.Request(
-        BASE + path,
-        headers={"User-Agent": "AI-Trading-Brain-Pro/1.0"}
-    )
-    with urllib.request.urlopen(req, timeout=20) as response:
-        return json.loads(response.read())
+    failures = []
+    for base in BASES:
+        req = urllib.request.Request(
+            base + path,
+            headers={"User-Agent": "AI-Trading-Brain-Pro/1.0"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as response:
+                return json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            failures.append(f"{base}: HTTP {exc.code}")
+            if exc.code not in (403, 451, 418, 429, 500, 502, 503, 504):
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            failures.append(f"{base}: {exc}")
+    raise RuntimeError("All Binance market-data endpoints failed: " + " | ".join(failures))
 
 def ema(values, period):
     if len(values) < period:

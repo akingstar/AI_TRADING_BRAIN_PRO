@@ -4,3 +4,7 @@ __pycache__/
 venv/
 data/*.db
 .env
+*.bak
+*.bak.*
+*.bak_*
+*.backup

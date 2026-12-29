@@ -79,7 +79,8 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Build versioned market API
-        run: python scripts/build_health_report.py
+        run: |
+          python scripts/build_health_report.py
           python scripts/build_market_api.py
 
       - name: Upload website and cloud data
