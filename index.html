@@ -1621,5 +1621,139 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="walkForwardLab">
+ <div class="top"><h3>AI Walk-Forward Backtesting Pro</h3><b id="wflState">READY</b></div>
+ <div class="controls">
+  <label>Training split
+   <select id="wflSplit"><option value="60">60% / 40%</option><option value="70" selected>70% / 30%</option><option value="80">80% / 20%</option></select>
+  </label>
+  <label>Strategy
+   <select id="wflStrategy"><option value="ema">EMA Crossover</option><option value="rsi">EMA + RSI</option></select>
+  </label>
+  <label>Fee per side (%)
+   <input id="wflFee" type="number" value="0.05" min="0" max="2" step="0.01">
+  </label>
+  <label>Slippage per side (%)
+   <input id="wflSlip" type="number" value="0.03" min="0" max="2" step="0.01">
+  </label>
+  <button id="wflRun">Run Walk-Forward Test</button>
+ </div>
+ <div class="grid">
+  <div class="metric"><span>Training Return</span><b id="wflTrain">—</b></div>
+  <div class="metric"><span>Out-of-Sample Return</span><b id="wflTest">—</b></div>
+  <div class="metric"><span>OOS Win Rate</span><b id="wflWin">—</b></div>
+  <div class="metric"><span>OOS Max Drawdown</span><b id="wflDD">—</b></div>
+  <div class="metric"><span>OOS Trades</span><b id="wflTrades">—</b></div>
+  <div class="metric"><span>Profit Factor</span><b id="wflPF">—</b></div>
+ </div>
+ <p id="wflMessage">Historical testing uses the candles currently available in the browser. No future candles are used to create a signal.</p>
+ <div class="tablewrap"><table><thead><tr><th>Segment</th><th>Trades</th><th>Return</th><th>Win Rate</th><th>Drawdown</th></tr></thead><tbody id="wflRows"><tr><td colspan="5">Waiting for test</td></tr></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Research simulation only. Historical results do not predict future returns. Fee and slippage are estimates.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_WALK_FORWARD */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const num=v=>Number.isFinite(Number(v))?Number(v):0;
+ const pct=v=>(v*100).toFixed(2)+"%";
+ function candles(){
+  const candidates=[window.candles,window.klines,window.historicalData,window.chartData,window.backtestCandles];
+  for(const arr of candidates){
+   if(Array.isArray(arr)&&arr.length>60){
+    const out=arr.map(x=>({
+     close:num(Array.isArray(x)?x[4]:x.close??x.c),
+     high:num(Array.isArray(x)?x[2]:x.high??x.h),
+     low:num(Array.isArray(x)?x[3]:x.low??x.l)
+    })).filter(x=>x.close>0);
+    if(out.length>60)return out;
+   }
+  }
+  return [];
+ }
+ function ema(a,n){
+  const k=2/(n+1),out=[];let v=a[0];
+  for(let i=0;i<a.length;i++){v=i===0?a[i]:a[i]*k+v*(1-k);out.push(v);}
+  return out;
+ }
+ function rsi(a,n=14){
+  const out=Array(a.length).fill(50);
+  let gain=0,loss=0;
+  for(let i=1;i<=n&&i<a.length;i++){
+   const d=a[i]-a[i-1];gain+=Math.max(0,d);loss+=Math.max(0,-d);
+  }
+  let ag=gain/n,al=loss/n;
+  for(let i=n;i<a.length;i++){
+   if(i>n){const d=a[i]-a[i-1];ag=(ag*(n-1)+Math.max(0,d))/n;al=(al*(n-1)+Math.max(0,-d))/n;}
+   out[i]=al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+ }
+ function simulate(data,strategy,fee,slip){
+  const close=data.map(x=>x.close),fast=ema(close,9),slow=ema(close,21),momentum=rsi(close);
+  let position=0,entry=0,equity=1,peak=1,maxDD=0,wins=0,losses=0,grossWin=0,grossLoss=0,trades=0;
+  for(let i=22;i<data.length-1;i++){
+   let signal=fast[i]>slow[i]?1:fast[i]<slow[i]?-1:0;
+   if(strategy==="rsi"){
+    if(signal===1&&momentum[i]<55)signal=0;
+    if(signal===-1&&momentum[i]>45)signal=0;
+   }
+   if(position&&signal!==position){
+    const exit=data[i].close*(1-position*slip);
+    const ret=position*(exit/entry-1)-2*(fee+slip);
+    equity*=Math.max(.000001,1+ret);
+    trades++;
+    if(ret>0){wins++;grossWin+=ret;}else if(ret<0){losses++;grossLoss+=Math.abs(ret);}
+    position=0;
+   }
+   if(!position&&signal){
+    position=signal;
+    entry=data[i].close*(1+signal*slip);
+   }
+   peak=Math.max(peak,equity);
+   maxDD=Math.max(maxDD,(peak-equity)/peak);
+  }
+  if(position){
+   const exit=data[data.length-1].close*(1-position*slip);
+   const ret=position*(exit/entry-1)-2*(fee+slip);
+   equity*=Math.max(.000001,1+ret);trades++;
+   if(ret>0){wins++;grossWin+=ret;}else if(ret<0){losses++;grossLoss+=Math.abs(ret);}
+  }
+  return {trades,ret:equity-1,win:wins/(trades||1),dd:maxDD,pf:grossLoss?grossWin/grossLoss:grossWin?Infinity:0};
+ }
+ function run(){
+  const data=candles();
+  if(data.length<80){
+   $("wflState").textContent="NO DATA";
+   $("wflMessage").textContent="At least 80 historical candles are required. Open a market chart with historical candles loaded first.";
+   return;
+  }
+  const split=num($("wflSplit").value)/100;
+  const cut=Math.floor(data.length*split);
+  const fee=num($("wflFee").value)/100;
+  const slip=num($("wflSlip").value)/100;
+  if(fee<0||fee>.02||slip<0||slip>.02){
+   $("wflMessage").textContent="Fee and slippage must each be between 0 and 2 percent.";
+   return;
+  }
+  const strategy=$("wflStrategy").value;
+  const train=simulate(data.slice(0,cut),strategy,fee,slip);
+  const test=simulate(data.slice(cut-22),strategy,fee,slip);
+  $("wflTrain").textContent=pct(train.ret);
+  $("wflTest").textContent=pct(test.ret);
+  $("wflWin").textContent=pct(test.win);
+  $("wflDD").textContent=pct(test.dd);
+  $("wflTrades").textContent=test.trades;
+  $("wflPF").textContent=Number.isFinite(test.pf)?test.pf.toFixed(2):"∞";
+  $("wflState").textContent="COMPLETED";
+  $("wflMessage").textContent=data.length+" candles analyzed. Training: "+cut+" candles; out-of-sample: "+(data.length-cut)+" candles. The final 22 training candles are used only for indicator warm-up.";
+  $("wflRows").innerHTML=[
+   ["Training",train],["Out-of-sample",test]
+  ].map(([name,x])=>`<tr><td>${name}</td><td>${x.trades}</td><td>${pct(x.ret)}</td><td>${pct(x.win)}</td><td>${pct(x.dd)}</td></tr>`).join("");
+ }
+ $("wflRun").addEventListener("click",run);
+})();
+</script>
+
 </body>
 </html>
