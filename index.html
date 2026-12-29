@@ -2423,5 +2423,87 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCorrelationLab">
+ <div class="top"><h3>AI Portfolio Correlation Intelligence</h3><b id="corrStatus">RESEARCH MODE</b></div>
+ <div class="grid">
+  <div class="metric"><span>Assets</span><b id="corrAssets">0</b></div>
+  <div class="metric"><span>Average Correlation</span><b id="corrAverage">—</b></div>
+  <div class="metric"><span>Highest Correlation</span><b id="corrHighest">—</b></div>
+  <div class="metric"><span>Diversification Score</span><b id="corrScore">—</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <select id="corrTF"><option value="1h">1 Hour</option><option value="4h">4 Hours</option><option value="1d">1 Day</option></select>
+  <select id="corrPeriod"><option value="100">100 candles</option><option value="200" selected>200 candles</option><option value="500">500 candles</option></select>
+  <button type="button" id="corrRun">Calculate Correlation</button>
+ </div>
+ <div id="corrMessage" style="margin:12px 0">Uses assets saved in AI Smart Watchlist. Add assets there to expand the analysis.</div>
+ <div class="tablewrap"><table><thead><tr id="corrHead"><th>Asset</th></tr></thead><tbody id="corrBody"></tbody></table></div>
+ <h4>Highest Correlation Pairs</h4>
+ <div id="corrPairs">Waiting for analysis.</div>
+ <p style="font-size:12px;opacity:.7">Correlation is historical association, not a prediction. This analysis does not measure actual portfolio risk without position sizes and synchronized return data.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_CORRELATION_INTELLIGENCE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const KEY="atbp_smart_watchlist_v1";
+ let busy=false;
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function correlation(a,b){
+  const n=Math.min(a.length,b.length);
+  if(n<20)return null;
+  const x=a.slice(-n),y=b.slice(-n);
+  const mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
+  let cov=0,vx=0,vy=0;
+  for(let i=0;i<n;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
+  return vx&&vy?cov/Math.sqrt(vx*vy):null;
+ }
+ async function run(){
+  if(busy)return;
+  busy=true;$("corrRun").disabled=true;$("corrStatus").textContent="FETCHING";
+  try{
+   let symbols=JSON.parse(localStorage.getItem(KEY)||"[]");
+   symbols=[...new Set(symbols.filter(s=>typeof s==="string"&&/^[A-Z0-9]{5,20}$/.test(s)))].slice(0,12);
+   if(symbols.length<2)throw Error("Add at least two assets to your Smart Watchlist first.");
+   const tf=$("corrTF").value,limit=Number($("corrPeriod").value);
+   const series=await Promise.all(symbols.map(async symbol=>{
+    const url="https://api.binance.com/api/v3/klines?symbol="+encodeURIComponent(symbol)+"&interval="+tf+"&limit="+limit;
+    const r=await fetch(url,{cache:"no-store"});
+    if(!r.ok)throw Error(symbol+" data unavailable ("+r.status+").");
+    const raw=await r.json();
+    if(!Array.isArray(raw)||raw.length<30)throw Error("Insufficient history for "+symbol+".");
+    return {symbol,returns:raw.map(x=>Number(x[4])).filter(x=>x>0).slice(1).map((v,i)=>Math.log(v/Number(raw[i][4])))};
+   }));
+   const valid=series.filter(x=>x.returns.length>=20);
+   if(valid.length<2)throw Error("Insufficient synchronized historical data.");
+   const matrix=valid.map(a=>valid.map(b=>correlation(a.returns,b.returns)));
+   const pairs=[];
+   for(let i=0;i<valid.length;i++)for(let j=i+1;j<valid.length;j++){
+    const v=matrix[i][j];if(v!==null)pairs.push({a:valid[i].symbol,b:valid[j].symbol,v});
+   }
+   const abs=pairs.map(x=>Math.abs(x.v));
+   const avg=abs.length?abs.reduce((a,b)=>a+b,0)/abs.length:0;
+   const highest=abs.length?Math.max(...abs):0;
+   const score=Math.round((1-avg)*100);
+   $("corrAssets").textContent=valid.length;
+   $("corrAverage").textContent=(avg*100).toFixed(1)+"%";
+   $("corrHighest").textContent=(highest*100).toFixed(1)+"%";
+   $("corrScore").textContent=score+"/100";
+   $("corrHead").innerHTML="<th>Asset</th>"+valid.map(x=>`<th>${esc(x.symbol)}</th>`).join("");
+   $("corrBody").innerHTML=valid.map((x,i)=>"<tr><td>"+esc(x.symbol)+"</td>"+matrix[i].map(v=>`<td>${v===null?"—":(v*100).toFixed(1)+"%"}</td>`).join("")+"</tr>").join("");
+   pairs.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
+   $("corrPairs").innerHTML=pairs.slice(0,10).map(x=>`<div>${esc(x.a)} ↔ ${esc(x.b)}: <b>${(x.v*100).toFixed(1)}%</b></div>`).join("")||"No comparable pairs.";
+   $("corrMessage").textContent=valid.length+" assets · "+tf+" timeframe · "+limit+" requested candles. Score is a simple average-absolute-correlation indicator, not a portfolio risk forecast.";
+   $("corrStatus").textContent="UPDATED";
+  }catch(e){
+   $("corrStatus").textContent="UNAVAILABLE";
+   $("corrMessage").textContent=e.message;
+  }finally{busy=false;$("corrRun").disabled=false;}
+ }
+ $("corrRun").addEventListener("click",run);
+})();
+</script>
+
 </body>
 </html>
