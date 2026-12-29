@@ -3103,5 +3103,47 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCapitalIntelligence">
+ <div class="top"><h3>AI Portfolio Capital Intelligence</h3><b id="capitalStatus">CONNECTING</b></div>
+ <div class="grid" id="capitalMetrics"></div>
+ <div id="capitalWarnings" style="margin:10px 0"></div>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Asset</th><th>Bias</th><th>Quality</th><th>MTF</th><th>Risk</th><th>Allocation</th></tr></thead>
+   <tbody id="capitalRows"><tr><td colspan="6">Loading capital intelligence…</td></tr></tbody>
+  </table>
+ </div>
+ <p style="font-size:12px;opacity:.7">Research-only allocation model. It does not read your actual holdings, execute orders, or determine personal suitability. No allocation is a guaranteed return.</p>
+</section>
+<script>
+/* AI_CAPITAL_INTELLIGENCE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),x=d.capital_intelligence||{},items=x.allocations||[];
+   $("capitalStatus").textContent="UPDATED";
+   $("capitalMetrics").innerHTML=[
+    ["Qualified assets",x.candidate_count??0],["Selected assets",items.length],
+    ["Allocated",(x.allocated_percent??0)+"%"],["Unallocated",(x.unallocated_percent??100)+"%"]
+   ].map(a=>`<div class="metric"><span>${esc(a[0])}</span><b>${esc(a[1])}</b></div>`).join("");
+   $("capitalWarnings").innerHTML=(x.warnings||[]).map(w=>`<div style="padding:7px 0">⚠ ${esc(w)}</div>`).join("");
+   $("capitalRows").innerHTML=items.length?items.map(a=>
+    `<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(a.direction)}</td><td>${esc(a.quality_score)}</td><td>${esc(a.alignment_score)}%</td><td>${esc(a.risk_level)}</td><td>${esc(a.allocation_percent)}%</td></tr>`
+   ).join(""):'<tr><td colspan="6">No assets currently meet all filters.</td></tr>';
+  }catch(e){
+   $("capitalStatus").textContent="UNAVAILABLE";
+   $("capitalRows").innerHTML=`<tr><td colspan="6">${esc(e.message)}</td></tr>`;
+  }
+ }
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>

@@ -42,6 +42,7 @@ jobs:
           python scripts/build_signal_quality.py
           python scripts/build_outcome_validation.py
           python scripts/build_adaptive_intelligence.py
+          python scripts/build_capital_intelligence.py
           python scripts/build_signal_alerts.py
 
       - name: Save persistent cloud history
