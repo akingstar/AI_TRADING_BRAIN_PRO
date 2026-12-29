@@ -143,6 +143,16 @@ footer{border-top:1px solid #253750;margin-top:30px}
  th,td{padding:9px 10px}
 }
 
+
+/* ATBP_CHART_PRO_PRESENTATION */
+.atbp-chart-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0}
+.atbp-chart-stats>.metric{padding:12px;border:1px solid #263b55;border-radius:11px;background:#0e1b2d}
+.atbp-chart-stats .metric strong{font-size:clamp(13px,2vw,18px);overflow-wrap:anywhere}
+.atbp-chart-legend{display:flex;gap:15px;flex-wrap:wrap;margin:10px 0 14px;color:#aabbd2;font-size:11px}
+.atbp-chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.atbp-chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+#chartPrice{cursor:crosshair}
+@media(max-width:650px){.atbp-chart-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -4046,11 +4056,21 @@ scan();
     </select>
     <button id="chartRefresh">Refresh Chart</button>
   </div>
-  <div class="grid">
+  <div class="grid atbp-chart-stats">
     <div class="metric"><small>Last Price</small><strong id="chartLastPrice">--</strong></div>
+    <div class="metric"><small>24H Change</small><strong id="chart24h">--</strong></div>
     <div class="metric"><small>RSI 14</small><strong id="chartRSI">--</strong></div>
     <div class="metric"><small>MACD</small><strong id="chartMACD">--</strong></div>
     <div class="metric"><small>Trend</small><strong id="chartTrend">--</strong></div>
+    <div class="metric"><small>Candle Open</small><strong id="chartOpen">--</strong></div>
+    <div class="metric"><small>Candle High</small><strong id="chartHigh">--</strong></div>
+    <div class="metric"><small>Candle Low</small><strong id="chartLow">--</strong></div>
+  </div>
+  <div class="atbp-chart-legend">
+    <span><i style="background:#20d6a0"></i>Bullish</span>
+    <span><i style="background:#ff667e"></i>Bearish</span>
+    <span><i style="background:#e5a12b"></i>EMA 9</span>
+    <span><i style="background:#4287db"></i>EMA 21</span>
   </div>
   <div style="height:340px;position:relative"><canvas id="chartPrice" style="width:100%;height:340px"></canvas></div>
   <h3>RSI (14)</h3>
@@ -4067,7 +4087,7 @@ scan();
 "use strict";
 const $ = id => document.getElementById(id);
 const api = "https://api.binance.com/api/v3";
-const state = {busy:false};
+const state = {busy:false,rows:[],hoverIndex:null,change24h:null};
 const ema = (a,n) => {
   if (!a.length) return [];
   const k=2/(n+1), out=[a[0]];
@@ -4126,7 +4146,16 @@ function drawPrice(rows){
   });
   line(x,e9,w,h,min,max,"#e5a12b",1.4);
   line(x,e21,w,h,min,max,"#4287db",1.4);
-  x.fillStyle="currentColor";x.font="11px sans-serif";x.fillText("EMA 9",8,12);x.fillText("EMA 21",65,12);
+  x.fillStyle="#e5a12b";x.font="11px sans-serif";x.fillText("EMA 9",8,12);
+  x.fillStyle="#4287db";x.fillText("EMA 21",65,12);
+  const selected=Number.isInteger(state.hoverIndex)?Math.max(0,Math.min(rows.length-1,state.hoverIndex)):rows.length-1;
+  const candle=rows[selected];
+  const xx=12+selected*step+step/2;
+  x.save();x.strokeStyle="#d7e5f8";x.globalAlpha=.7;x.setLineDash([4,4]);
+  x.beginPath();x.moveTo(xx,0);x.lineTo(xx,h);x.stroke();
+  x.setLineDash([]);x.fillStyle="#dce9fa";x.font="11px sans-serif";
+  x.fillText("O "+candle.o+"  H "+candle.h+"  L "+candle.l+"  C "+candle.c,8,h-8);
+  x.restore();
  });
 }
 function drawAll(rows){
@@ -4150,10 +4179,18 @@ function drawAll(rows){
   x.globalAlpha=1;
  });
  const last=close.at(-1),rv=rs.at(-1),mv=m.line.at(-1),trend=ema(close,9).at(-1)>ema(close,21).at(-1)?"BULLISH":"BEARISH";
+ const candle=rows.at(-1);
  $("chartLastPrice").textContent=last.toPrecision(8);
  $("chartRSI").textContent=Number.isFinite(rv)?rv.toFixed(2):"--";
- $("chartMACD").textContent=mv.toFixed(6);
+ $("chartMACD").textContent=Number.isFinite(mv)?mv.toFixed(6):"--";
  $("chartTrend").textContent=trend;
+ $("chartTrend").className=trend==="BULLISH"?"green":"red";
+ $("chartOpen").textContent=candle.o.toPrecision(8);
+ $("chartHigh").textContent=candle.h.toPrecision(8);
+ $("chartLow").textContent=candle.l.toPrecision(8);
+ const change=Number(state.change24h);
+ $("chart24h").textContent=Number.isFinite(change)?(change>=0?"+":"")+change.toFixed(2)+"%":"--";
+ $("chart24h").className=Number.isFinite(change)?(change>=0?"green":"red"):"";
 }
 async function load(){
  if(state.busy)return;state.busy=true;
@@ -4161,11 +4198,17 @@ async function load(){
  $("chartStatus").textContent="Loading "+symbol+" "+interval+"…";
  try{
   const url=api+"/klines?symbol="+encodeURIComponent(symbol)+"&interval="+encodeURIComponent(interval)+"&limit=150";
-  const res=await fetch(url,{cache:"no-store"});
-  if(!res.ok)throw Error("Binance HTTP "+res.status);
+  const tickerUrl=api+"/ticker/24hr?symbol="+encodeURIComponent(symbol);
+  const [res,tickerRes]=await Promise.all([
+   fetch(url,{cache:"no-store"}),fetch(tickerUrl,{cache:"no-store"})
+  ]);
+  if(!res.ok)throw Error("Binance candle API HTTP "+res.status);
   const raw=await res.json();
   if(!Array.isArray(raw)||!raw.length)throw Error("No candle data");
+  const ticker=tickerRes.ok?await tickerRes.json():null;
+  state.change24h=ticker&&Number.isFinite(Number(ticker.priceChangePercent))?Number(ticker.priceChangePercent):null;
   const rows=raw.map(k=>({o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
+  state.rows=rows;state.hoverIndex=null;
   drawAll(rows);
   $("chartStatus").textContent="Updated "+new Date().toLocaleTimeString()+" · "+rows.length+" candles · EMA 9/21 · RSI 14 · MACD 12/26/9";
  }catch(e){$("chartStatus").textContent="Chart error: "+e.message;}
@@ -4176,6 +4219,21 @@ function init(){
  $("chartRefresh").addEventListener("click",load);
  $("chartSymbol").addEventListener("change",load);
  $("chartInterval").addEventListener("change",load);
+ const chartCanvas=$("chartPrice");
+ if(chartCanvas){
+  chartCanvas.style.touchAction="pan-y";
+  chartCanvas.addEventListener("pointermove",ev=>{
+   if(!state.rows.length)return;
+   const rect=chartCanvas.getBoundingClientRect();
+   const step=(rect.width-24)/state.rows.length;
+   state.hoverIndex=Math.max(0,Math.min(state.rows.length-1,Math.floor((ev.clientX-rect.left-12)/step)));
+   drawPrice(state.rows);
+  });
+  chartCanvas.addEventListener("pointerleave",()=>{
+   state.hoverIndex=null;
+   if(state.rows.length)drawPrice(state.rows);
+  });
+ }
  const table=document.querySelector("#markets tbody")||document.querySelector("#markets");
  if(table)table.addEventListener("click",ev=>{
   const tr=ev.target.closest("tr");if(!tr)return;
