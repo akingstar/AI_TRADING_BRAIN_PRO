@@ -3259,5 +3259,43 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiReleaseIntegrityBoard">
+ <h3>AI Release Integrity & Deployment Safety</h3>
+ <div class="grid" id="releaseIntegrityMetrics"></div>
+ <p id="releaseIntegrityStatus">Loading release validation…</p>
+ <h4>Validation Checks</h4>
+ <div id="releaseIntegrityChecks"></div>
+ <h4>Warnings & Errors</h4>
+ <div id="releaseIntegrityMessages"></div>
+</section>
+<script>
+/* AI_RELEASE_INTEGRITY_BOARD */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/release_health.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Release report not published yet");
+   const d=await r.json();
+   el("releaseIntegrityMetrics").innerHTML=[
+    ["Release status",d.status],
+    ["Passed checks",d.checks_passed],
+    ["Total checks",d.checks_total],
+    ["Warnings",(d.warnings||[]).length]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("releaseIntegrityStatus").textContent="Last validation: "+(d.generated_at||"Unknown");
+   el("releaseIntegrityChecks").innerHTML=(d.checks||[]).map(x=>
+    `<div style="padding:5px 0">${x.passed?"✓":"✗"} ${esc(x.name)} ${x.detail?"— "+esc(x.detail):""}</div>`
+   ).join("");
+   const messages=[...(d.errors||[]).map(x=>"ERROR: "+x),...(d.warnings||[]).map(x=>"WARNING: "+x)];
+   el("releaseIntegrityMessages").textContent=messages.join(" | ")||"No release warnings.";
+  }catch(e){el("releaseIntegrityStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
