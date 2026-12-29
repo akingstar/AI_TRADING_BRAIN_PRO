@@ -78,6 +78,9 @@ def analyse(symbol, ticker, candles):
         bear += 15
 
     avg_volume = sum(volumes[-21:-1]) / max(1, len(volumes[-21:-1]))
+    volume_ratio = volumes[-1] / avg_volume if avg_volume else 0
+    volume_spike = volume_ratio >= 1.8
+
     if volumes[-1] >= avg_volume:
         if bull > bear:
             bull += 5
@@ -135,7 +138,9 @@ def analyse(symbol, ticker, candles):
         "volatility": volatility,
         "stop_loss": round(stop_loss, 10) if stop_loss is not None else None,
         "take_profit": round(take_profit, 10) if take_profit is not None else None,
-        "risk_reward": round(2.5 / 1.5, 2) if side in ("CALL", "PUT") else None
+        "risk_reward": round(2.5 / 1.5, 2) if side in ("CALL", "PUT") else None,
+        "volume_ratio": round(volume_ratio, 3),
+        "volume_spike": volume_spike
     }
 
 def main():
@@ -217,10 +222,52 @@ def main():
             else "WAIT"
         )
 
+        btc_row = next(
+            (row for row in output.get("1h", [])
+             if row["symbol"] == "BTCUSDT"),
+            None
+        )
+        btc_bias = (
+            "CALL" if btc_row and btc_row["trend"] == "BULL"
+            else "PUT" if btc_row
+            else "NEUTRAL"
+        )
+
+        btc_filter = (
+            "ALIGNED" if final_side == btc_bias and final_side != "WAIT"
+            else "OPPOSED" if final_side != "WAIT" and btc_bias != "NEUTRAL"
+                 and final_side != btc_bias
+            else "NEUTRAL"
+        )
+
+        average_score = (
+            sum(row["score"] for _, row in available) / len(available)
+            if available else 0
+        )
+        average_volume = (
+            sum(row.get("volume_ratio", 0) for _, row in available)
+            / len(available)
+            if available else 0
+        )
+        volume_bonus = min(10, max(0, (average_volume - 1) * 10))
+        quality_score = min(
+            100,
+            round(agreement * 0.65 + average_score * 0.30 + volume_bonus * 0.5, 1)
+        )
+
+        filtered_side = (
+            "WAIT" if btc_filter == "OPPOSED" else final_side
+        )
+
         confluence.append({
             "symbol": symbol,
             "side": final_side,
+            "filtered_side": filtered_side,
             "directional_bias": direction,
+            "btc_bias": btc_bias,
+            "btc_filter": btc_filter,
+            "quality_score": quality_score,
+            "average_volume_ratio": round(average_volume, 3),
             "agreement": round(agreement, 2),
             "active_timeframe_signals": active_count,
             "timeframes_available": len(available),
@@ -234,15 +281,77 @@ def main():
         })
 
     confluence.sort(
-        key=lambda row: (row["side"] != "WAIT", row["agreement"]),
+        key=lambda row: (
+            row["filtered_side"] != "WAIT",
+            row["quality_score"],
+            row["agreement"]
+        ),
         reverse=True
     )
+
+    regime = {}
+    for timeframe in TIMEFRAMES:
+        frame_rows = output.get(timeframe, [])
+        valid = [row for row in frame_rows if row.get("trend") in ("BULL", "BEAR")]
+        bulls = sum(row["trend"] == "BULL" for row in valid)
+        bears = sum(row["trend"] == "BEAR" for row in valid)
+        count = len(valid)
+        bull_ratio = bulls / count if count else 0
+        bear_ratio = bears / count if count else 0
+        atr_values = [row.get("atr_pct", 0) for row in valid]
+        avg_atr = sum(atr_values) / len(atr_values) if atr_values else 0
+
+        label = (
+            "BULL TREND" if bull_ratio >= 0.65
+            else "BEAR TREND" if bear_ratio >= 0.65
+            else "RANGE / MIXED"
+        )
+        volatility = (
+            "HIGH" if avg_atr >= 2.0
+            else "MEDIUM" if avg_atr >= 0.8
+            else "LOW"
+        )
+
+        regime[timeframe] = {
+            "regime": label,
+            "volatility": volatility,
+            "average_atr_pct": round(avg_atr, 4),
+            "bullish_markets": bulls,
+            "bearish_markets": bears,
+            "markets": count
+        }
+
+    btc_1h = next(
+        (row for row in output.get("1h", [])
+         if row["symbol"] == "BTCUSDT"),
+        None
+    )
+
+    intelligence = {
+        "market_regime": regime,
+        "btc": {
+            "symbol": "BTCUSDT",
+            "trend_1h": btc_1h["trend"] if btc_1h else "UNAVAILABLE",
+            "signal_1h": btc_1h["side"] if btc_1h else "WAIT",
+            "price": btc_1h["last"] if btc_1h else None
+        },
+        "api_health": {
+            "status": "DEGRADED" if errors else "HEALTHY",
+            "errors": len(errors),
+            "markets_requested": len(selected),
+            "markets_scanned": {
+                timeframe: len(output.get(timeframe, []))
+                for timeframe in TIMEFRAMES
+            }
+        }
+    }
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "Binance public market data",
         "timeframes": output,
         "confluence": confluence,
+        "intelligence": intelligence,
         "errors": errors[:20]
     }
 

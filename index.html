@@ -240,6 +240,53 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 
 <section class="card">
   <div class="top">
+    <h3>Advanced Intelligence Console</h3>
+    <span class="pill" id="advancedStatus">WAITING FOR CLOUD</span>
+  </div>
+  <div class="grid">
+    <div><div class="muted">BTC 1h Trend</div><div class="metric" id="btcTrend">--</div></div>
+    <div><div class="muted">API Health</div><div class="metric" id="apiHealth">--</div></div>
+    <div><div class="muted">API Errors</div><div class="metric" id="apiErrors">--</div></div>
+    <div><div class="muted">Quality Signals</div><div class="metric" id="qualityCount">--</div></div>
+  </div>
+  <h4>Market Regime & Volatility</h4>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>TIMEFRAME</th><th>REGIME</th><th>VOLATILITY</th><th>AVG ATR %</th><th>BULL MARKETS</th><th>BEAR MARKETS</th></tr></thead>
+      <tbody id="regimeRows"><tr><td colspan="6">Waiting for cloud analysis.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Signal Quality Ranking + BTC Filter</h4>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>PAIR</th><th>FILTERED SIGNAL</th><th>QUALITY</th><th>BTC FILTER</th><th>VOLUME RATIO</th><th>MTF AGREEMENT</th></tr></thead>
+      <tbody id="qualityRows"><tr><td colspan="6">Waiting for quality ranking.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="small" id="apiHealthInfo">Cloud API status will appear after the next scan.</p>
+</section>
+
+<section class="card">
+  <div class="top">
+    <h3>Portfolio Risk Calculator</h3>
+    <span class="pill">PAPER PLANNING ONLY</span>
+  </div>
+  <div class="controls">
+    <label>Portfolio ($)<br><input id="riskCapital" type="number" min="1" value="10000"></label>
+    <label>Risk per trade (%)<br><input id="riskPercent" type="number" min="0.1" max="5" step="0.1" value="1"></label>
+    <label>Stop distance (%)<br><input id="riskDistance" type="number" min="0.1" max="20" step="0.1" value="1.5"></label>
+    <button class="primary" onclick="calculatePortfolioRisk()">CALCULATE RISK</button>
+  </div>
+  <div class="grid">
+    <div><div class="muted">Risk budget</div><div class="metric" id="riskBudget">$--</div></div>
+    <div><div class="muted">Position notional</div><div class="metric" id="riskNotional">$--</div></div>
+    <div><div class="muted">Stop loss amount</div><div class="metric" id="riskLoss">$--</div></div>
+  </div>
+  <p class="small" id="riskCalcInfo">Position notional = risk budget ÷ stop distance. Fees, slippage, leverage and gaps can increase actual losses. This calculator does not place orders.</p>
+</section>
+
+<section class="card">
+  <div class="top">
     <h3>ATR Smart Risk Engine</h3>
     <span class="pill">CLOUD CALCULATED</span>
   </div>
@@ -732,6 +779,30 @@ renderSignalJournal();
 
 let cloudHistory=[];
 
+function calculatePortfolioRisk(){
+  const capital=Number($('riskCapital').value);
+  const percent=Number($('riskPercent').value);
+  const distance=Number($('riskDistance').value);
+
+  if(!Number.isFinite(capital)||!Number.isFinite(percent)||!Number.isFinite(distance)||
+     capital<=0||percent<=0||percent>5||distance<=0||distance>20){
+    $('riskCalcInfo').textContent='Enter valid positive values. Risk is capped at 5% and stop distance at 20%.';
+    return;
+  }
+
+  const budget=capital*percent/100;
+  const notional=budget/(distance/100);
+
+  $('riskBudget').textContent=money(budget);
+  $('riskNotional').textContent=money(notional);
+  $('riskLoss').textContent=money(budget);
+  $('riskCalcInfo').textContent=
+    'Estimated position notional '+money(notional)+
+    ' before fees, slippage, leverage and market gaps. Not an order recommendation.';
+}
+
+calculatePortfolioRisk();
+
 
 async function loadCloudPerformance(){
   try{
@@ -863,6 +934,47 @@ async function loadCloudSignals(){
     $('confluenceInfo').textContent =
       'Weighted technical alignment · 5m/15m/1h/4h · Updated '+new Date(payload.generated_at).toLocaleString();
 
+    const intel = payload.intelligence || {};
+    const btc = intel.btc || {};
+    const health = intel.api_health || {};
+
+    $('btcTrend').textContent = btc.trend_1h || 'UNAVAILABLE';
+    $('btcTrend').className = 'metric '+(btc.trend_1h==='BULL'?'green':btc.trend_1h==='BEAR'?'red':'');
+    $('apiHealth').textContent = health.status || 'UNKNOWN';
+    $('apiHealth').className = 'metric '+(health.status==='HEALTHY'?'green':'warn');
+    $('apiErrors').textContent = health.errors ?? '--';
+    $('advancedStatus').textContent = '● CLOUD UPDATED';
+    $('apiHealthInfo').textContent =
+      'Cloud scan '+new Date(payload.generated_at).toLocaleString()+
+      ' · Markets requested '+(health.markets_requested ?? '--')+
+      ' · Source Binance public API.';
+
+    const regimes = intel.market_regime || {};
+    $('regimeRows').innerHTML = Object.entries(regimes).map(([frame,x])=>`
+      <tr>
+        <td>${frame}</td><td>${x.regime}</td><td>${x.volatility}</td>
+        <td>${x.average_atr_pct}%</td><td class="green">${x.bullish_markets}</td>
+        <td class="red">${x.bearish_markets}</td>
+      </tr>`).join('') || '<tr><td colspan="6">No regime data.</td></tr>';
+
+    const quality = multi.slice().sort((a,b)=>
+      (b.quality_score||0)-(a.quality_score||0)
+    );
+    $('qualityCount').textContent =
+      quality.filter(x=>x.filtered_side!=='WAIT').length;
+
+    $('qualityRows').innerHTML = quality.slice(0,30).map(x=>`
+      <tr>
+        <td><b>${x.symbol}</b></td>
+        <td class="${x.filtered_side==='CALL'?'green':x.filtered_side==='PUT'?'red':'warn'}">${x.filtered_side||x.side}</td>
+        <td>${x.quality_score ?? '--'}/100</td>
+        <td class="${x.btc_filter==='ALIGNED'?'green':x.btc_filter==='OPPOSED'?'red':''}">${x.btc_filter||'--'}</td>
+        <td>${x.average_volume_ratio ?? '--'}x</td>
+        <td>${x.agreement}%</td>
+      </tr>`).join('') || '<tr><td colspan="6">No quality data available.</td></tr>';
+
+    checkSignalAlerts();
+
     const riskSignals = rows.filter(x => x.side === 'CALL' || x.side === 'PUT');
     $('riskRows').innerHTML = riskSignals.slice(0, 20).map(x => `
       <tr>
@@ -894,6 +1006,7 @@ async function loadCloudSignals(){
   }
 }
 
+loadCloudSignals();
 setInterval(loadCloudSignals,300000);
 
 $('timeframe').addEventListener('change',scan);
