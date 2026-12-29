@@ -3,6 +3,52 @@ import os
 import time
 import urllib.request
 
+# AI_CLOUD_RETRY_ACTIVE_V2
+import time as _atbp_retry_time
+import urllib.error as _atbp_retry_error
+import email.utils as _atbp_email_utils
+
+_atbp_raw_urlopen = urllib.request.urlopen
+
+def _atbp_retry_urlopen(url, *args, **kwargs):
+    attempts = 4
+    retry_codes = {418, 429, 500, 502, 503, 504}
+    last_error = None
+
+    for attempt in range(attempts):
+        try:
+            return _atbp_raw_urlopen(url, *args, **kwargs)
+        except _atbp_retry_error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in retry_codes:
+                raise
+            retry_after = exc.headers.get("Retry-After", "")
+            delay = None
+            try:
+                delay = float(retry_after)
+            except (ValueError, TypeError):
+                try:
+                    dt = _atbp_email_utils.parsedate_to_datetime(retry_after)
+                    delay = dt.timestamp() - _atbp_retry_time.time()
+                except Exception:
+                    pass
+            if delay is None or delay <= 0:
+                delay = 2 ** attempt
+            delay = min(30, max(1, delay))
+        except ( _atbp_retry_error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            delay = min(20, 2 ** attempt)
+
+        if attempt < attempts - 1:
+            _atbp_retry_time.sleep(delay)
+
+    raise RuntimeError(
+        f"Binance request failed after {attempts} attempts: {last_error}"
+    ) from last_error
+
+urllib.request.urlopen = _atbp_retry_urlopen
+
+
 # AI_CLOUD_RELIABILITY_V1
 import time as _reliability_time
 import json as _reliability_json
