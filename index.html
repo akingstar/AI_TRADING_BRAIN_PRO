@@ -3938,25 +3938,25 @@ scan();
  <div class="grid" id="outcomeMetrics"></div>
  <h4>Timeframe Results</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
+  <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
   <tbody id="outcomeTimeframes"></tbody>
  </table></div>
  <h4>Asset-wise Historical Performance</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
+  <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
   <tbody id="outcomeAssets"></tbody>
  </table></div>
  <h4>Asset + Timeframe Breakdown</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Asset | Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
+  <thead><tr><th>Asset | Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
   <tbody id="outcomeAssetTimeframes"></tbody>
  </table></div>
  <h4>Quality Grade Results</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Accuracy</th></tr></thead>
+  <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
   <tbody id="outcomeGrades"></tbody>
  </table></div>
- <p style="font-size:12px;opacity:.7">Historical directional close-to-close validation only. It excludes fees, slippage, spreads and executable fills. Results are not a prediction of future performance.</p>
+ <p style="font-size:12px;opacity:.7">Net performance deducts estimated 0.20% round-trip costs. Actual fees, spread, slippage and execution may differ. Historical results do not predict future performance.</p>
 </section>
 <script>
 /* AI_OUTCOME_VALIDATION */
@@ -3973,16 +3973,17 @@ scan();
    $("outcomeMetrics").innerHTML=[
     ["Evaluated",d.evaluated],["Pending",d.pending],
     ["Wins",s.wins],["Losses",s.losses],
-    ["Draws",s.draws],["Historical accuracy",pct(s.accuracy_percent)]
+    ["Draws",s.draws],["Gross accuracy",pct(s.accuracy_percent)],["Net accuracy",pct(s.net_accuracy_percent)],["Average net return",pct(s.average_net_return_percent)]
    ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   const netCells=v=>`<td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td>`;
    const render=(obj,grade=false)=>Object.entries(obj||{}).map(([k,v])=>
-    `<tr><td>${esc(k)}</td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td>${grade?"":`<td>${esc(v.draws)}</td>`}<td>${pct(v.accuracy_percent)}</td></tr>`
-   ).join("")||`<tr><td colspan="${grade?5:6}">No evaluated records yet.</td></tr>`;
+    `<tr><td>${esc(k)}</td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td>${grade?"":`<td>${esc(v.draws)}</td>`}<td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
+   ).join("")||`<tr><td colspan="${grade?7:8}">No evaluated records yet.</td></tr>`;
    $("outcomeTimeframes").innerHTML=render(d.by_timeframe);
    const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
    const assetRows=obj=>ranked(obj).map(([k,v])=>
-    `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td></tr>`
-   ).join("")||'<tr><td colspan="6">No evaluated asset records yet.</td></tr>';
+    `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
+   ).join("")||'<tr><td colspan="8">No evaluated asset records yet.</td></tr>';
    $("outcomeAssets").innerHTML=assetRows(d.by_asset);
    $("outcomeAssetTimeframes").innerHTML=assetRows(d.by_asset_timeframe);
    $("outcomeGrades").innerHTML=render(d.by_grade,true);
