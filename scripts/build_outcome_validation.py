@@ -233,22 +233,6 @@ direction_groups = {}
 for item in completed:
     direction_groups.setdefault(str(item.get("direction", "UNKNOWN")), []).append(item)
 by_direction = {key: summarize(rows) for key, rows in direction_groups.items()}
-edge_groups = {}
-for item in completed:
-    key = "|".join((
-        str(item.get("symbol", "UNKNOWN")),
-        str(item.get("timeframe", "UNKNOWN")),
-        str(item.get("direction", "UNKNOWN"))
-    ))
-    edge_groups.setdefault(key, []).append(item)
-by_asset_timeframe_direction = {
-    key: {
-        **summarize(rows),
-        "evidence_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
-    }
-    for key, rows in edge_groups.items()
-}
-
 interval_ms = {"5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000}
 independent_groups = {}
 for item in completed:
@@ -271,6 +255,29 @@ independent_records.sort(key=lambda x: (
     str(x.get("symbol", "")),
     str(x.get("timeframe", ""))
 ))
+
+edge_groups = {}
+for item in independent_records:
+    direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
+    if direction in ("BULLISH", "BUY"):
+        direction = "CALL"
+    elif direction in ("BEARISH", "SELL"):
+        direction = "PUT"
+    key = "|".join((
+        str(item.get("symbol", "UNKNOWN")),
+        str(item.get("timeframe", "UNKNOWN")),
+        direction
+    ))
+    edge_groups.setdefault(key, []).append(item)
+
+by_asset_timeframe_direction = {
+    key: {
+        **summarize(rows),
+        "evidence_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE",
+        "selection_method": "non_overlapping_per_asset_timeframe"
+    }
+    for key, rows in edge_groups.items()
+}
 
 independent_summary = {
     **summarize(independent_records),
