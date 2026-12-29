@@ -2950,6 +2950,17 @@ scan();
 
 <section class="card" id="aiCorrelationLab">
  <div class="top"><h3>AI Portfolio Correlation Intelligence</h3><b id="corrStatus">RESEARCH MODE</b></div>
+ <div class="small atbp-feature-guide">
+  <b>How to read:</b>
+  <ul>
+   <li><b>Correlation:</b> Ranges from -1 to +1. Near +1 means assets historically moved together; near -1 means they tended to move in opposite directions; near 0 means weaker linear association.</li>
+   <li><b>Average / Highest Correlation:</b> Summarize the measured relationships between the selected watchlist assets.</li>
+   <li><b>Diversification Score:</b> A simple indicator derived from measured correlations, not a guaranteed risk-reduction measure.</li>
+   <li><b>Highest Correlation Pairs:</b> Highlights assets with the strongest measured relationship in the selected historical window.</li>
+  </ul>
+  Choose a timeframe and candle count, then press Calculate Correlation. Add assets to Smart Watchlist first.
+  <b>Note:</b> Historical correlation can change and does not account for position sizes, leverage or future market conditions.
+ </div>
  <div class="grid">
   <div class="metric"><span>Assets</span><b id="corrAssets">0</b></div>
   <div class="metric"><span>Average Correlation</span><b id="corrAverage">—</b></div>
