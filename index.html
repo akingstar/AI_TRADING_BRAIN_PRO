@@ -3518,6 +3518,7 @@ scan();
 
 <section class="card" id="aiOutcomeValidation">
  <div class="top"><h3>AI Historical Outcome Validation</h3><b id="outcomeStatus">CONNECTING</b></div>
+ <p class="small atbp-feature-guide"><b>How to read:</b> Evaluated counts signals whose outcomes have been checked; Pending counts signals awaiting evaluation. Wins, Losses and Draws show historical directional outcomes. Accuracy is the historical win percentage of evaluated records, not a forecast. Compare timeframe and grade groups, and remember this validation excludes fees, spreads and slippage.</p>
  <div class="grid" id="outcomeMetrics"></div>
  <h4>Timeframe Results</h4>
  <div class="tablewrap"><table>
@@ -4676,6 +4677,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 <section class="card" id="aiPortfolioRiskPro">
 <h2>AI Portfolio Risk & Trade Simulation PRO</h2>
+<p class="small atbp-feature-guide"><b>How to use:</b> Set virtual capital, risk per trade and maximum open trades, then run the paper simulation. Virtual Equity is simulated account value; Open Positions counts active demo trades; Capital At Risk is the combined planned risk on open trades; Drawdown measures decline from the simulated equity peak. This is a paper simulation, not a broker account.</p>
 <div class="controls">
 <label>Virtual Capital <input id="riskCapital" type="number" min="100" value="10000"></label>
 <label>Risk per Trade % <input id="riskPercent" type="number" min="0.1" max="5" step="0.1" value="1"></label>
@@ -6243,6 +6245,7 @@ roadmap();update();next();
  <div><h2>AI Trade Plan Builder PRO</h2><div class="tp-muted">Plan first. Risk second. Trade only after review.</div></div>
  <span class="badge">PAPER / PLANNING ONLY</span>
 </div>
+<p class="small atbp-feature-guide"><b>How to use:</b> Choose direction and timeframe, enter capital, risk, entry, stop and targets, then calculate. The plan estimates position size and potential reward versus risk using your inputs and fee estimate. Check that the stop is on the loss side of entry and targets are on the profit side. Saving a plan does not place an order.</p>
 <div class="tp-box">
  <h3>1. Setup details</h3>
  <div class="tp-grid">
