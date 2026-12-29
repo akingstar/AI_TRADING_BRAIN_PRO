@@ -35,8 +35,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run cloud market scanner
-        run: python scripts/cloud_scanner.py
+      - name: Run complete cloud intelligence pipeline
+        run: |
+          set -e
+          python scripts/cloud_scanner.py
+          python scripts/build_signal_alerts.py
           python scripts/enrich_market_intelligence.py
           python scripts/build_mtf_confluence.py
           python scripts/build_signal_quality.py
@@ -45,12 +48,7 @@ jobs:
           python scripts/build_capital_intelligence.py
           python scripts/enforce_capital_limits.py
           python scripts/build_signal_freshness.py
-          python scripts/atomic_market_publish.py
-          python scripts/validate_market_release.py
-          python scripts/cloud_reliability_report.py
-          python scripts/finalize_cloud_release.py
-          python scripts/build_data_vault.py
-          python scripts/build_market_change_intelligence.py
+          python scripts/build_portfolio_guard.py
           python scripts/build_exchange_consensus.py
           python scripts/build_liquidity_intelligence.py
           python scripts/build_whale_intelligence.py
@@ -58,8 +56,14 @@ jobs:
           python scripts/build_derivatives_intelligence.py
           python scripts/build_liquidation_risk.py
           python scripts/build_smart_money_intelligence.py
-          python scripts/build_portfolio_guard.py
-          python scripts/build_signal_alerts.py
+          python scripts/atomic_market_publish.py
+          python scripts/validate_market_release.py
+          python scripts/build_data_vault.py
+          python scripts/build_market_change_intelligence.py
+          python scripts/cloud_reliability_report.py
+          python scripts/build_health_report.py
+          python scripts/build_market_api.py
+          python scripts/finalize_cloud_release.py
 
       - name: Save persistent cloud history
         run: |
@@ -74,14 +78,14 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Build versioned market API
+        run: python scripts/build_health_report.py
+          python scripts/build_market_api.py
+
       - name: Upload website and cloud data
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
-
-      - name: Build versioned market API
-        run: python scripts/build_health_report.py
-          python scripts/build_market_api.py
 
       - name: Deploy website
         id: deployment
