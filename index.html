@@ -2312,5 +2312,116 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiSmartWatchlist">
+ <div class="top"><h3>AI Smart Watchlist & Price Alerts</h3><b id="wlStatus">STARTING</b></div>
+ <div class="grid">
+  <div class="metric"><span>Tracked Assets</span><b id="wlCount">0</b></div>
+  <div class="metric"><span>Active Alerts</span><b id="wlAlerts">0</b></div>
+  <div class="metric"><span>Triggered Today</span><b id="wlTriggered">0</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <input id="wlSymbol" placeholder="BTCUSDT" maxlength="20">
+  <button type="button" id="wlAdd">Add Asset</button>
+  <button type="button" id="wlNotify" class="secondary">Enable Notifications</button>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <input id="wlTargetSymbol" placeholder="BTCUSDT" maxlength="20">
+  <select id="wlDirection"><option value="above">Price rises above</option><option value="below">Price falls below</option></select>
+  <input id="wlTarget" type="number" min="0" step="any" placeholder="Target price">
+  <button type="button" id="wlSetAlert">Set Alert</button>
+ </div>
+ <div id="wlMessage" style="margin:10px 0">Live monitoring uses public Binance market prices.</div>
+ <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Live Price</th><th>24h Change</th><th>Alert</th><th>Action</th></tr></thead><tbody id="wlRows"></tbody></table></div>
+ <h4>Recent Alert Events</h4>
+ <div id="wlEvents">No alerts triggered yet.</div>
+ <p style="font-size:12px;opacity:.7">Price alerts require the page to remain open and connected. Notifications depend on browser permission. No trades are executed.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_SMART_WATCHLIST */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const KEY="atbp_smart_watchlist_v1";
+ const ALERTKEY="atbp_smart_alerts_v1";
+ const EVENTKEY="atbp_smart_alert_events_v1";
+ const read=(k,d)=>{try{const x=JSON.parse(localStorage.getItem(k));return Array.isArray(x)?x:d}catch{return d}};
+ let assets=read(KEY,["BTCUSDT","ETHUSDT","BNBUSDT"]).filter(x=>typeof x==="string");
+ let alerts=read(ALERTKEY,[]),events=read(EVENTKEY,[]);
+ let prices={},busy=false;
+ const save=()=>{localStorage.setItem(KEY,JSON.stringify(assets));localStorage.setItem(ALERTKEY,JSON.stringify(alerts));localStorage.setItem(EVENTKEY,JSON.stringify(events.slice(0,50)));};
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:8});
+ function render(){
+  $("wlCount").textContent=assets.length;
+  $("wlAlerts").textContent=alerts.filter(a=>!a.done).length;
+  $("wlTriggered").textContent=events.filter(e=>new Date(e.time).toDateString()===new Date().toDateString()).length;
+  $("wlRows").innerHTML=assets.map(symbol=>{
+   const p=prices[symbol],a=alerts.filter(x=>x.symbol===symbol&&!x.done);
+   return `<tr><td>${esc(symbol)}</td><td>${p?fmt(p.price):"Loading…"}</td><td>${p?(p.change>=0?"+":"")+p.change.toFixed(2)+"%":"—"}</td><td>${a.map(x=>`${x.direction} ${fmt(x.target)}`).join("<br>")||"—"}</td><td><button type="button" data-remove="${esc(symbol)}">Remove</button></td></tr>`;
+  }).join("")||'<tr><td colspan="5">Add an asset to start monitoring.</td></tr>';
+  $("wlEvents").innerHTML=events.slice(0,10).map(e=>`<div>${esc(e.symbol)} crossed ${esc(e.direction)} ${fmt(e.target)} · ${esc(new Date(e.time).toLocaleString())}</div>`).join("")||"No alerts triggered yet.";
+ }
+ function valid(s){return /^[A-Z0-9]{5,20}$/.test(s)}
+ async function refresh(){
+  if(busy||!assets.length)return;
+  busy=true;
+  try{
+   const r=await fetch("https://api.binance.com/api/v3/ticker/24hr",{cache:"no-store"});
+   if(!r.ok)throw Error("Market API HTTP "+r.status);
+   const data=await r.json(),wanted=new Set(assets);
+   for(const x of data)if(wanted.has(x.symbol))prices[x.symbol]={price:Number(x.lastPrice),change:Number(x.priceChangePercent)};
+   let triggered=0;
+   for(const a of alerts){
+    if(a.done||!prices[a.symbol])continue;
+    const price=prices[a.symbol].price;
+    const hit=a.direction==="above"?price>=a.target:price<=a.target;
+    if(hit){
+     a.done=true;triggered++;
+     const event={symbol:a.symbol,direction:a.direction,target:a.target,price,time:new Date().toISOString()};
+     events.unshift(event);
+     if("Notification"in window&&Notification.permission==="granted"){
+      try{new Notification("AI Price Alert: "+a.symbol,{body:"Price "+a.direction+" "+fmt(a.target)+" · Current "+fmt(price)})}catch{}
+     }
+    }
+   }
+   if(triggered)save();
+   $("wlStatus").textContent="LIVE · "+new Date().toLocaleTimeString();
+   $("wlMessage").textContent="Prices refreshed. Monitoring "+assets.length+" assets.";
+   render();
+  }catch(e){
+   $("wlStatus").textContent="API OFFLINE";
+   $("wlMessage").textContent="Unable to refresh prices: "+e.message;
+  }finally{busy=false;}
+ }
+ $("wlAdd").addEventListener("click",()=>{
+  const s=$("wlSymbol").value.trim().toUpperCase();
+  if(!valid(s))return $("wlMessage").textContent="Enter a valid symbol, e.g. BTCUSDT.";
+  if(!assets.includes(s)){if(assets.length>=30)return $("wlMessage").textContent="Maximum 30 tracked assets.";assets.push(s);save();}
+  $("wlSymbol").value="";render();refresh();
+ });
+ $("wlSetAlert").addEventListener("click",()=>{
+  const symbol=$("wlTargetSymbol").value.trim().toUpperCase(),target=Number($("wlTarget").value),direction=$("wlDirection").value;
+  if(!valid(symbol)||!Number.isFinite(target)||target<=0)return $("wlMessage").textContent="Enter a valid asset and positive target price.";
+  if(!assets.includes(symbol)){if(assets.length>=30)return $("wlMessage").textContent="Maximum 30 tracked assets.";assets.push(symbol);}
+  if(alerts.filter(a=>!a.done).length>=100)return $("wlMessage").textContent="Maximum 100 active alerts.";
+  alerts.push({id:Date.now()+"_"+Math.random().toString(36).slice(2),symbol,target,direction,done:false});
+  $("wlTargetSymbol").value="";$("wlTarget").value="";save();render();refresh();
+  $("wlMessage").textContent="Price alert saved for "+symbol+".";
+ });
+ $("wlNotify").addEventListener("click",async()=>{
+  if(!("Notification"in window))return $("wlMessage").textContent="Notifications are not supported in this browser.";
+  const result=await Notification.requestPermission();
+  $("wlMessage").textContent="Notification permission: "+result;
+ });
+ $("wlRows").addEventListener("click",e=>{
+  const b=e.target.closest("[data-remove]");if(!b)return;
+  const s=b.dataset.remove;
+  if(!confirm("Remove "+s+" from watchlist? Its alerts will also be removed."))return;
+  assets=assets.filter(x=>x!==s);alerts=alerts.filter(x=>x.symbol!==s);delete prices[s];save();render();
+ });
+ render();refresh();setInterval(refresh,30000);
+})();
+</script>
+
 </body>
 </html>
