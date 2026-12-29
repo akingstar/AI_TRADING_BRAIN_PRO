@@ -403,7 +403,7 @@ report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
     "method": "historical_close_to_close_directional_validation",
     "metrics_order": "chronological_signal_candle_time",
-    "drawdown_method": "chronological_cumulative_net_return_drawdown_proxy_not_compounded_equity",
+    "drawdown_method": "equal_weight_compounded_trade_sequence_from_100_unit_base",
     "records_total": len(records),
     "pending": sum(x.get("status") == "PENDING" for x in records),
     "evaluated": len(completed),
