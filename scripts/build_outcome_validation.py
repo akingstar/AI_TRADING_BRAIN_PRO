@@ -330,6 +330,21 @@ for label, days in (("30D", 30), ("90D", 90)):
             and independent_summary.get("net_accuracy_percent") is not None
             else None
         ),
+        "comparison_status": (
+            "INSUFFICIENT_SAMPLE"
+            if len(recent) < 30 or int(independent_summary.get("evaluated", 0)) < 30
+            else "STRONGER" if (
+                summarize(recent).get("net_accuracy_percent") is not None
+                and independent_summary.get("net_accuracy_percent") is not None
+                and float(summarize(recent)["net_accuracy_percent"]) - float(independent_summary["net_accuracy_percent"]) >= 2
+            )
+            else "WEAKER" if (
+                summarize(recent).get("net_accuracy_percent") is not None
+                and independent_summary.get("net_accuracy_percent") is not None
+                and float(summarize(recent)["net_accuracy_percent"]) - float(independent_summary["net_accuracy_percent"]) <= -2
+            )
+            else "NEAR_BASELINE"
+        ),
         "by_direction": {
             direction: {
                 **summarize(rows),
@@ -339,6 +354,21 @@ for label, days in (("30D", 30), ("90D", 90)):
                     if summarize(rows).get("net_accuracy_percent") is not None
                     and independent_by_direction.get(direction, {}).get("net_accuracy_percent") is not None
                     else None
+                ),
+                "comparison_status": (
+                    "INSUFFICIENT_SAMPLE"
+                    if len(rows) < 30 or int(independent_by_direction.get(direction, {}).get("evaluated", 0)) < 30
+                    else "STRONGER" if (
+                        summarize(rows).get("net_accuracy_percent") is not None
+                        and independent_by_direction[direction].get("net_accuracy_percent") is not None
+                        and float(summarize(rows)["net_accuracy_percent"]) - float(independent_by_direction[direction]["net_accuracy_percent"]) >= 2
+                    )
+                    else "WEAKER" if (
+                        summarize(rows).get("net_accuracy_percent") is not None
+                        and independent_by_direction[direction].get("net_accuracy_percent") is not None
+                        and float(summarize(rows)["net_accuracy_percent"]) - float(independent_by_direction[direction]["net_accuracy_percent"]) <= -2
+                    )
+                    else "NEAR_BASELINE"
                 ),
                 "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
             }
