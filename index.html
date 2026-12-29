@@ -30,6 +30,51 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 <meta name="apple-mobile-web-app-title" content="Trading Brain">
 </head>
 <body>
+<section id="atbpDeploymentRepair" style="margin:18px 0;padding:16px;border:2px solid #3985d6;border-radius:14px;background:rgba(40,120,210,.08);color:inherit">
+<style>
+#atbpDeploymentRepair .atbp-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:12px}
+#atbpDeploymentRepair a{display:block;padding:11px;border:1px solid #3985d6;border-radius:9px;text-decoration:none;color:inherit;font-weight:600}
+#atbpDeploymentRepair p{font-size:13px;opacity:.8}
+</style>
+<h2>🚀 AI TRADING BRAIN PRO — Intelligence Modules</h2>
+<p>Updated dashboard navigation · Learning · Strategy research · Risk management · Demo practice</p>
+<div class="atbp-links" id="atbpModuleLinks"></div>
+<p id="atbpModuleStatus">Loading available modules…</p>
+</section>
+<script id="atbpDeploymentNavigation">
+(()=>{
+const modules=[
+['Guided Dashboard','aiGuidedDashboardPro'],
+['Beginner Academy','aiBeginnerAcademyPro'],
+['Interactive Decision Coach','aiDecisionCoachPro'],
+['Trade Plan Builder','aiTradePlanBuilderPro'],
+['Opportunity Scanner','aiOpportunityScanner'],
+['MTF Trade Setup','aiMtfTradeSetup'],
+['Signal Calibration','aiSignalCalibration'],
+['Portfolio Risk PRO','aiPortfolioRiskPro'],
+['Walk-Forward Backtest','aiWalkForwardPro'],
+['Strategy Optimizer','aiStrategyOptimizerPro'],
+['Monte Carlo Risk Lab','aiMonteCarloRiskLab'],
+['Outcome Validator','aiObjectiveOutcomeValidator'],
+['Signal Lifecycle','aiSignalLifecyclePro'],
+['Unified Command Center','aiUnifiedCommandCenterPro']
+];
+const links=document.getElementById('atbpModuleLinks');
+let available=0;
+modules.forEach(([name,id])=>{
+const section=document.getElementById(id);
+if(!section)return;
+available++;
+const a=document.createElement('a');
+a.href='#'+id;
+a.textContent='↗ '+name;
+links.appendChild(a);
+});
+document.getElementById('atbpModuleStatus').textContent=
+available+' modules found on this published page. '+(available?'Select a module to open it.':'Modules are not present in this published HTML yet.');
+})();
+</script>
+
 <main>
 <div class="top">
   <div>

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Trading Brain Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#080d17;--panel:#111b2b;--line:#26364d;--muted:#91a3bc;--green:#20d99a;--red:#ff647c;--blue:#65a9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf4ff;font:14px system-ui;padding:16px}
+main{max-width:1200px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:25px;margin:8px 0}h1 span{color:var(--green)}p{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.metric{font-size:23px;font-weight:700;margin-top:8px}.muted{color:var(--muted)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select{background:#17263a;color:#edf4ff;border:1px solid #354b68;border-radius:8px;padding:11px 13px;font:inherit}
+button.primary{background:#12684e;border-color:#20a879}button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:12px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600}.tablewrap{overflow:auto}
+.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}
+.signal{font-weight:700}.pill{padding:4px 8px;border-radius:20px;background:#203149}
+.small{font-size:12px;color:var(--muted)}.status{color:var(--green)}.warn{color:#ffca6a}
+button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <div>
+    <h1>AI <span>TRADING BRAIN PRO</span></h1>
+    <p>Market intelligence · Technical signals · Demo paper trading</p>
+  </div>
+  <div class="pill" id="connection">Connecting to Binance...</div>
+</div>
+
+<div class="grid">
+  <div class="card"><div class="muted">Market scanned</div><div class="metric" id="scanned">--</div></div>
+  <div class="card"><div class="muted">Bullish setups</div><div class="metric green" id="bullish">--</div></div>
+  <div class="card"><div class="muted">Bearish setups</div><div class="metric red" id="bearish">--</div></div>
+  <div class="card"><div class="muted">Paper balance</div><div class="metric" id="balance">$10,000</div></div>
+</div>
+
+<section class="card">
+  <div class="top">
+    <h3>Market Scanner</h3>
+    <div class="controls">
+      <select id="timeframe">
+        <option value="1m">1 minute</option><option value="5m">5 minutes</option>
+        <option value="15m" selected>15 minutes</option><option value="30m">30 minutes</option>
+        <option value="1h">1 hour</option><option value="4h">4 hours</option>
+        <option value="1d">1 day</option>
+      </select>
+      <select id="limit"><option value="10">Top 10</option><option value="20" selected>Top 20</option><option value="30">Top 30</option></select>
+      <button class="primary" id="scanBtn" onclick="scan()">SCAN MARKET</button>
+      <button id="autoBtn" onclick="toggleAuto()">AUTO: OFF</button>
+    </div>
+  </div>
+  <p id="message">Ready to scan live market data.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>PAIR</th><th>PRICE</th><th>24H %</th><th>RSI</th><th>EMA TREND</th><th>MACD</th><th>AI SCORE</th><th>SIGNAL</th><th>ACTION</th></tr></thead>
+    <tbody id="markets"><tr><td colspan="9">Press SCAN MARKET to start.</td></tr></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="top"><h3>Paper Trading</h3><span class="pill">DEMO ONLY</span></div>
+  <div class="controls">
+    <select id="tradeSize"><option value="50">$50</option><option value="100" selected>$100</option><option value="250">$250</option><option value="500">$500</option></select>
+    <button onclick="resetPaper()">RESET DEMO ACCOUNT</button>
+  </div>
+  <p class="small">Demo entries use the displayed market price. No exchange orders are placed.</p>
+  <div class="tablewrap">
+  <table><thead><tr><th>PAIR</th><th>DIRECTION</th><th>ENTRY</th><th>LAST PRICE</th><th>DEMO P/L</th><th>STATUS</th></tr></thead><tbody id="trades"></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="top">
+    <h3>Historical Strategy Backtest</h3>
+    <span class="pill">BINANCE HISTORICAL DATA</span>
+  </div>
+  <div class="controls">
+    <select id="btPair">
+      <option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option>
+      <option>SOLUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option>
+    </select>
+    <select id="btTimeframe">
+      <option>1m</option><option>5m</option><option selected>15m</option>
+      <option>30m</option><option>1h</option><option>4h</option><option>1d</option>
+    </select>
+    <button class="primary" id="btBtn" onclick="runBacktest()">RUN BACKTEST</button>
+    <button onclick="enableAlerts()">ENABLE SIGNAL ALERTS</button>
+  </div>
+  <p id="btMessage">Test EMA 9/21 crossover strategy on historical candles.</p>
+  <div class="grid">
+    <div class="card"><div class="muted">Net P/L</div><div class="metric" id="btPnl">--</div></div>
+    <div class="card"><div class="muted">Win rate</div><div class="metric" id="btWin">--</div></div>
+    <div class="card"><div class="muted">Total trades</div><div class="metric" id="btTrades">--</div></div>
+    <div class="card"><div class="muted">Max drawdown</div><div class="metric" id="btDd">--</div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="muted">Starting equity</div><div class="metric" id="btStart">$1,000</div></div>
+    <div class="card"><div class="muted">Ending equity</div><div class="metric" id="btEnd">--</div></div>
+    <div class="card"><div class="muted">Profit factor</div><div class="metric" id="btPf">--</div></div>
+    <div class="card"><div class="muted">Test candles</div><div class="metric" id="btCandles">--</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>TRADE</th><th>DIRECTION</th><th>ENTRY</th><th>EXIT</th><th>NET P/L</th><th>RESULT</th></tr></thead>
+      <tbody id="btResults"><tr><td colspan="6">No backtest run yet.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="small">Model: EMA 9/21 crossover · Entry/exit at next candle open · 0.1% fee per side · No slippage assumed. Historical results are not a prediction of future performance.</p>
+</section>
+
+<section class="card">
+  <h3>Signal Engine</h3>
+  <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
+  <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
+  <div id="updated" class="small">Last update: not yet scanned</div>
+</section>
+<footer>AI Trading Brain Pro · Public market data · Paper mode only · No API keys required</footer>
+</main>
+
+<script>
+const API='https://api.binance.com/api/v3';
+let results=[],autoTimer=null;
+const $=id=>document.getElementById(id);
+const money=n=>'$'+Number(n).toFixed(2);
+const price=n=>Number(n).toPrecision(8);
+
+function ema(values,period){
+  if(values.length<period)return [];
+  const k=2/(period+1),out=[];
+  let prev=values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  out.push(prev);
+  for(let i=period;i<values.length;i++){prev=values[i]*k+prev*(1-k);out.push(prev)}
+  return out;
+}
+function rsi(values,period=14){
+  if(values.length<=period)return 50;
+  let gains=0,losses=0;
+  for(let i=values.length-period;i<values.length;i++){
+    const d=values[i]-values[i-1];
+    if(d>0)gains+=d;else losses-=d;
+  }
+  if(losses===0)return 100;
+  return 100-100/(1+(gains/period)/(losses/period));
+}
+function analyse(symbol,ticker,candles){
+  const closes=candles.map(x=>Number(x[4]));
+  const volumes=candles.map(x=>Number(x[5]));
+  const e9=ema(closes,9),e21=ema(closes,21);
+  const fast=ema(closes,12),slow=ema(closes,26);
+  const macdLine=fast.map((v,i)=>v-slow[i+(fast.length-slow.length)]);
+  const signalLine=ema(macdLine,9);
+  const last=closes.at(-1),r=rsi(closes);
+  const trend=e9.at(-1)>e21.at(-1)?'BULL':'BEAR';
+  const macd=macdLine.at(-1),sig=signalLine.at(-1);
+  const volumeAvg=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
+  const volumeOk=volumes.at(-1)>=volumeAvg;
+  let bull=0,bear=0;
+  if(trend==='BULL')bull+=30;else bear+=30;
+  if(r>=52&&r<=70)bull+=25;
+  if(r<=48&&r>=30)bear+=25;
+  if(macd>sig)bull+=25;else bear+=25;
+  if(last>e21.at(-1))bull+=15;else bear+=15;
+  if(volumeOk){if(bull>bear)bull+=5;else if(bear>bull)bear+=5}
+  let side='WAIT',score=Math.max(bull,bear);
+  if(bull>=70&&bull>bear)side='CALL';
+  if(bear>=70&&bear>bull)side='PUT';
+  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,score,side};
+}
+async function getJSON(url){
+  const response=await fetch(url);
+  if(!response.ok)throw Error('Binance API error '+response.status);
+  return response.json();
+}
+async function scan(){
+  $('scanBtn').disabled=true;$('message').textContent='Loading live market data...';
+  try{
+    const tickers=await getJSON(API+'/ticker/24hr');
+    const top=tickers.filter(x=>x.symbol.endsWith('USDT')&&!x.symbol.includes('UP')&&!x.symbol.includes('DOWN'))
+      .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,Number($('limit').value));
+    const tf=$('timeframe').value;
+    const data=await Promise.all(top.map(async t=>{
+      try{
+        const candles=await getJSON(API+'/klines?symbol='+t.symbol+'&interval='+tf+'&limit=100');
+        return analyse(t.symbol,t,candles);
+      }catch(e){return null}
+    }));
+    results=data.filter(Boolean).sort((a,b)=>b.score-a.score);
+    renderMarkets();
+    checkSignalAlerts();
+    $('scanned').textContent=results.length;
+    $('bullish').textContent=results.filter(x=>x.side==='CALL').length;
+    $('bearish').textContent=results.filter(x=>x.side==='PUT').length;
+    $('connection').textContent='● BINANCE CONNECTED';
+    $('connection').className='pill status';
+    $('message').textContent='Scan complete · '+tf+' candles · '+results.length+' markets analysed.';
+    $('updated').textContent='Last update: '+new Date().toLocaleString();
+    updateTrades();
+  }catch(e){
+    $('message').textContent='Market data unavailable: '+e.message;
+    $('connection').textContent='● CONNECTION ERROR';
+    $('connection').className='pill warn';
+  }finally{$('scanBtn').disabled=false}
+}
+function renderMarkets(){
+  $('markets').innerHTML=results.map((x,i)=>`<tr>
+    <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
+    <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
+    <td>${x.rsi.toFixed(1)}</td>
+    <td class="${x.trend==='BULL'?'green':'red'}">${x.trend}</td>
+    <td class="${x.macd>=0?'green':'red'}">${x.macd.toPrecision(4)}</td>
+    <td>${x.score}/100</td>
+    <td class="signal ${x.side==='CALL'?'green':x.side==='PUT'?'red':''}">${x.side}</td>
+    <td>${x.side==='WAIT'?'—':`<button onclick="openTrade(${i})">DEMO ${x.side}</button>`}</td>
+  </tr>`).join('')||'<tr><td colspan="9">No market data.</td></tr>';
+}
+let paper=JSON.parse(localStorage.getItem('atbp_paper')||'null')||{balance:10000,trades:[]};
+function savePaper(){localStorage.setItem('atbp_paper',JSON.stringify(paper));updateTrades()}
+function openTrade(i){
+  const x=results[i],size=Number($('tradeSize').value);
+  if(!x||x.side==='WAIT')return;
+  if(paper.balance<size){alert('Insufficient demo balance');return}
+  paper.balance-=size;
+  paper.trades.unshift({symbol:x.symbol,side:x.side,entry:x.last,size,opened:Date.now(),status:'OPEN',pnl:0});
+  savePaper();
+}
+function updateTrades(){
+  $('balance').textContent=money(paper.balance);
+  const latest=Object.fromEntries(results.map(x=>[x.symbol,x.last]));
+  $('trades').innerHTML=paper.trades.length?paper.trades.map((t,i)=>{
+    const current=latest[t.symbol]||t.entry;
+    const pnl=t.side==='CALL'?(current-t.entry)/t.entry*t.size:(t.entry-current)/t.entry*t.size;
+    t.pnl=t.status==='OPEN'?pnl:t.pnl;
+    return `<tr><td>${t.symbol}</td><td class="${t.side==='CALL'?'green':'red'}">${t.side}</td><td>${price(t.entry)}</td><td>${price(current)}</td><td class="${pnl>=0?'green':'red'}">${money(pnl)}</td><td>${t.status==='OPEN'?`<button onclick="closeTrade(${i})">CLOSE DEMO</button>`:'CLOSED'}</td></tr>`;
+  }).join(''):'<tr><td colspan="6">No demo trades yet.</td></tr>';
+  localStorage.setItem('atbp_paper',JSON.stringify(paper));
+}
+function closeTrade(i){
+  const t=paper.trades[i];if(!t||t.status!=='OPEN')return;
+  const x=results.find(x=>x.symbol===t.symbol);
+  if(!x){alert('Scan market first to get latest price.');return}
+  const pnl=t.side==='CALL'?(x.last-t.entry)/t.entry*t.size:(t.entry-x.last)/t.entry*t.size;
+  t.pnl=pnl;t.status='CLOSED';paper.balance+=t.size+pnl;savePaper();
+}
+function resetPaper(){
+  if(!confirm('Reset demo balance and delete all demo trades?'))return;
+  paper={balance:10000,trades:[]};savePaper();
+}
+function toggleAuto(){
+  if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoBtn').textContent='AUTO: OFF'}
+  else{scan();autoTimer=setInterval(scan,60000);$('autoBtn').textContent='AUTO: ON'}
+}
+
+let alertedSignals=new Set();
+
+async function runBacktest(){
+  const btn=$('btBtn');
+  btn.disabled=true;
+  $('btMessage').textContent='Downloading historical candles...';
+  try{
+    const symbol=$('btPair').value;
+    const tf=$('btTimeframe').value;
+    const candles=await getJSON(API+'/klines?symbol='+symbol+'&interval='+tf+'&limit=500');
+    if(!Array.isArray(candles)||candles.length<40)throw Error('Not enough historical candles');
+
+    const closes=candles.map(x=>Number(x[4]));
+    const opens=candles.map(x=>Number(x[1]));
+    const fast=ema(closes,9),slow=ema(closes,21);
+    const offsetFast=closes.length-fast.length;
+    const offsetSlow=closes.length-slow.length;
+    const f=closes.map((_,i)=>i>=offsetFast?fast[i-offsetFast]:null);
+    const sl=closes.map((_,i)=>i>=offsetSlow?slow[i-offsetSlow]:null);
+
+    let equity=1000,peak=1000,maxDD=0,position=null;
+    let wins=0,grossProfit=0,grossLoss=0;
+    const trades=[];
+    const feeRate=0.001;
+
+    function closePosition(exitPrice,time){
+      if(!position)return;
+      const direction=position.side==='CALL'?1:-1;
+      const gross=direction*(exitPrice-position.entry)/position.entry*position.size;
+      const fees=position.size*feeRate+(position.size+gross)*feeRate;
+      const net=gross-fees;
+      equity+=net;
+      if(net>0){wins++;grossProfit+=net}else{grossLoss+=Math.abs(net)}
+      trades.push({
+        side:position.side,entry:position.entry,exit:exitPrice,
+        pnl:net,time
+      });
+      peak=Math.max(peak,equity);
+      maxDD=Math.max(maxDD,(peak-equity)/peak*100);
+      position=null;
+    }
+
+    for(let i=22;i<candles.length-1;i++){
+      if(f[i]===null||sl[i]===null||f[i-1]===null||sl[i-1]===null)continue;
+      const crossUp=f[i]>sl[i]&&f[i-1]<=sl[i-1];
+      const crossDown=f[i]<sl[i]&&f[i-1]>=sl[i-1];
+      const nextOpen=opens[i+1];
+
+      if(position&&((position.side==='CALL'&&crossDown)||(position.side==='PUT'&&crossUp))){
+        closePosition(nextOpen,candles[i+1][0]);
+      }
+      if(!position&&(crossUp||crossDown)){
+        const size=Math.min(100,equity);
+        if(size>0)position={side:crossUp?'CALL':'PUT',entry:nextOpen,size};
+      }
+    }
+
+    if(position)closePosition(closes.at(-1),candles.at(-1)[0]);
+
+    const net=equity-1000;
+    const winRate=trades.length?wins/trades.length*100:0;
+    const pf=grossLoss===0?(grossProfit>0?'∞':'0'):(grossProfit/grossLoss).toFixed(2);
+
+    $('btPnl').textContent=money(net);
+    $('btPnl').className='metric '+(net>=0?'green':'red');
+    $('btWin').textContent=winRate.toFixed(1)+'%';
+    $('btTrades').textContent=trades.length;
+    $('btDd').textContent=maxDD.toFixed(2)+'%';
+    $('btStart').textContent=money(1000);
+    $('btEnd').textContent=money(equity);
+    $('btPf').textContent=pf;
+    $('btCandles').textContent=candles.length;
+    $('btMessage').textContent=symbol+' · '+tf+' · Historical EMA crossover simulation complete.';
+
+    $('btResults').innerHTML=trades.slice().reverse().map((t,i)=>`
+      <tr>
+        <td>${trades.length-i}</td>
+        <td class="${t.side==='CALL'?'green':'red'}">${t.side}</td>
+        <td>${price(t.entry)}</td>
+        <td>${price(t.exit)}</td>
+        <td class="${t.pnl>=0?'green':'red'}">${money(t.pnl)}</td>
+        <td class="${t.pnl>=0?'green':'red'}">${t.pnl>=0?'WIN':'LOSS'}</td>
+      </tr>`).join('')||'<tr><td colspan="6">No crossover trades in this sample.</td></tr>';
+  }catch(e){
+    $('btMessage').textContent='Backtest error: '+e.message;
+  }finally{btn.disabled=false}
+}
+
+async function enableAlerts(){
+  if(!('Notification' in window)){
+    alert('Browser notifications are not supported.');
+    return;
+  }
+  const permission=await Notification.requestPermission();
+  alert(permission==='granted'?'Signal alerts enabled.':'Notification permission was not granted.');
+}
+
+function checkSignalAlerts(){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  for(const x of results){
+    if(x.side==='WAIT')continue;
+    const key=$('timeframe').value+':'+x.symbol+':'+x.side;
+    if(alertedSignals.has(key))continue;
+    alertedSignals.add(key);
+    try{
+      new Notification('AI Trading Brain · '+x.side,{
+        body:x.symbol+' | Score '+x.score+'/100 | RSI '+x.rsi.toFixed(1),
+        tag:key
+      });
+    }catch(e){}
+  }
+  if(alertedSignals.size>300)alertedSignals=new Set([...alertedSignals].slice(-150));
+}
+
+$('timeframe').addEventListener('change',scan);
+$('limit').addEventListener('change',scan);
+scan();
+</script>
+</body>
+</html>
