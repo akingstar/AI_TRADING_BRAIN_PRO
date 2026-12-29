@@ -48,6 +48,7 @@ jobs:
           python scripts/atomic_market_publish.py
           python scripts/validate_market_release.py
           python scripts/cloud_reliability_report.py
+          python scripts/finalize_cloud_release.py
           python scripts/build_data_vault.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py

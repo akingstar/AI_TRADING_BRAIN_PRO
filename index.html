@@ -3363,5 +3363,36 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiProductionReleaseManifest">
+ <h3>AI Production Release Manifest</h3>
+ <div class="grid" id="productionReleaseMetrics"></div>
+ <p id="productionReleaseStatus">Loading release manifest…</p>
+ <div id="productionReleaseWarnings"></div>
+</section>
+<script>
+/* AI_PRODUCTION_RELEASE_MANIFEST */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/release_manifest.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Release manifest awaiting cloud deployment");
+   const d=await r.json();
+   el("productionReleaseMetrics").innerHTML=[
+    ["Release",d.status],
+    ["Passed checks",d.checks_passed],
+    ["Total checks",d.checks_total],
+    ["JSON files",d.json_files_checked]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("productionReleaseStatus").textContent="Generated: "+d.generated_at+" · SHA-256: "+(d.market_sha256||"Unavailable");
+   el("productionReleaseWarnings").innerHTML=[...(d.errors||[]),...(d.warnings||[])].map(x=>`<p>${esc(x)}</p>`).join("")||"No release warnings.";
+  }catch(e){el("productionReleaseStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
