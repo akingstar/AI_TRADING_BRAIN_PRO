@@ -3058,5 +3058,50 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiAdaptiveIntelligence">
+ <div class="top"><h3>AI Adaptive Strategy Intelligence</h3><b id="adaptiveStatus">CONNECTING</b></div>
+ <div class="grid" id="adaptiveMetrics"></div>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Asset</th><th>Grade</th><th>Direction</th><th>Historical Samples</th><th>Accuracy</th><th>Decision</th></tr></thead>
+   <tbody id="adaptiveRows"><tr><td colspan="6">Loading adaptive intelligence…</td></tr></tbody>
+  </table>
+ </div>
+ <p style="font-size:12px;opacity:.7">Historical groups need at least 20 evaluated outcomes. Historical accuracy is not a calibrated probability or guarantee of future performance.</p>
+</section>
+<script>
+/* AI_ADAPTIVE_INTELLIGENCE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),a=d.adaptive_intelligence||{},rows=Object.entries(a.results||{});
+   const supported=rows.filter(x=>x[1].decision==="HISTORICAL_SUPPORT").length;
+   const caution=rows.filter(x=>x[1].decision==="CAUTION").length;
+   const waiting=rows.length-supported-caution;
+   $("adaptiveStatus").textContent=rows.length?"UPDATED":"NO DATA";
+   $("adaptiveMetrics").innerHTML=[
+    ["Assets",rows.length],["Historical support",supported],
+    ["Caution",caution],["Insufficient / neutral",waiting],
+    ["Profiles",Object.keys(a.profiles||{}).length]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   $("adaptiveRows").innerHTML=rows.length?rows.map(([symbol,x])=>{
+    const p=x.historical_profile||{};
+    return `<tr><td><b>${esc(symbol)}</b></td><td>${esc(x.grade)}</td><td>${esc(x.direction)}</td><td>${esc(p.sample_size??0)}</td><td>${p.accuracy_percent==null?"—":esc(p.accuracy_percent)+"%"}</td><td>${esc(x.decision)}</td></tr>`;
+   }).join(""):'<tr><td colspan="6">No adaptive records available.</td></tr>';
+  }catch(e){
+   $("adaptiveStatus").textContent="UNAVAILABLE";
+   $("adaptiveRows").innerHTML=`<tr><td colspan="6">${esc(e.message)}</td></tr>`;
+  }
+ }
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
