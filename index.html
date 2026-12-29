@@ -42,6 +42,19 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 
 <section class="card">
   <div class="top">
+    <h3>Cloud AI Engine</h3>
+    <span class="pill" id="cloudStatus">CONNECTING</span>
+  </div>
+  <div class="grid">
+    <div><div class="muted">Server scan time</div><b id="cloudTime">Waiting...</b></div>
+    <div><div class="muted">Data source</div><b>Binance public API</b></div>
+    <div><div class="muted">Automation</div><b>Every 15 minutes</b></div>
+  </div>
+  <p class="small" id="cloudInfo">Loading cloud-generated market intelligence...</p>
+</section>
+
+<section class="card">
+  <div class="top">
     <h3>Market Scanner</h3>
     <div class="controls">
       <select id="timeframe">
@@ -633,6 +646,36 @@ function clearSignalJournal(){
 }
 
 renderSignalJournal();
+
+
+async function loadCloudSignals(){
+  try{
+    const tf=$('timeframe').value;
+    const url='/AI_TRADING_BRAIN_PRO/data/market.json?t='+Date.now();
+    const response=await fetch(url,{cache:'no-store'});
+    if(!response.ok)throw Error('Cloud data not published yet');
+    const payload=await response.json();
+    const rows=payload.timeframes&&payload.timeframes[tf];
+    if(!Array.isArray(rows)||!rows.length)throw Error('No cloud signals for '+tf);
+
+    results=rows;
+    renderMarkets();
+    $('scanned').textContent=rows.length;
+    $('bullish').textContent=rows.filter(x=>x.side==='CALL').length;
+    $('bearish').textContent=rows.filter(x=>x.side==='PUT').length;
+    $('cloudStatus').textContent='● CLOUD ONLINE';
+    $('cloudStatus').className='pill status';
+    $('cloudTime').textContent=new Date(payload.generated_at).toLocaleString();
+    $('cloudInfo').textContent='Cloud-generated '+tf+' signals · '+rows.length+' markets · Browser refresh every 5 minutes.';
+    $('message').textContent='Showing cloud server analysis · '+tf;
+  }catch(error){
+    $('cloudStatus').textContent='● WAITING';
+    $('cloudStatus').className='pill warn';
+    $('cloudInfo').textContent=error.message+' · Browser market scanner remains available.';
+  }
+}
+
+setInterval(loadCloudSignals,300000);
 
 $('timeframe').addEventListener('change',scan);
 $('limit').addEventListener('change',scan);
