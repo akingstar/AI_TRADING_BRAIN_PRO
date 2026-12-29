@@ -1,0 +1,149 @@
+import json
+import time
+import urllib.request
+from pathlib import Path
+from datetime import datetime, timezone
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+MARKET = DATA / "market.json"
+HISTORY = DATA / "outcome_history.json"
+HORIZONS = {"5m": 3, "15m": 3, "1h": 3, "4h": 2}
+MAX_RECORDS = 5000
+
+def load(path, default):
+    try:
+        return json.loads(path.read_text())
+    except Exception:
+        return default
+
+def save(path, obj):
+    path.write_text(json.dumps(obj, indent=2))
+
+def get_klines(symbol, tf, limit):
+    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={tf}&limit={limit}"
+    req = urllib.request.Request(url, headers={"User-Agent": "AI-Trading-Brain-Pro/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode())
+
+data = load(MARKET, {})
+intel = data.get("market_intelligence", {}).get("results", {})
+quality = data.get("signal_quality", {}).get("results", {})
+old = load(HISTORY, {"records": []})
+records = old.get("records", []) if isinstance(old, dict) else []
+known = {x.get("id") for x in records if isinstance(x, dict)}
+
+added = 0
+evaluated = 0
+for symbol, frames in intel.items():
+    for tf, bars in frames.items():
+        if tf not in HORIZONS or not isinstance(bars, dict):
+            continue
+        side = bars.get("trend")
+        if side not in ("BULLISH", "BEARISH"):
+            continue
+        price = bars.get("price")
+        candle_time = bars.get("candle_time")
+        if not price or candle_time is None:
+            continue
+        grade = quality.get(symbol, {}).get("grade", "UNKNOWN")
+        sid = f"{symbol}|{tf}|{side}|{candle_time}"
+        if sid in known:
+            continue
+        records.append({
+            "id": sid,
+            "symbol": symbol,
+            "timeframe": tf,
+            "direction": side,
+            "entry_reference": float(price),
+            "signal_candle_time": int(candle_time),
+            "horizon_candles": HORIZONS[tf],
+            "grade": grade,
+            "status": "PENDING",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        known.add(sid)
+        added += 1
+
+pending = [x for x in records if x.get("status") == "PENDING"]
+cache = {}
+
+for item in pending:
+    symbol, tf = item["symbol"], item["timeframe"]
+    try:
+        key = (symbol, tf)
+        if key not in cache:
+            cache[key] = get_klines(symbol, tf, 100)
+            time.sleep(0.12)
+        candles = cache[key]
+        entry_time = item["signal_candle_time"]
+        future = [
+            c for c in candles
+            if int(c[0]) > entry_time and int(c[6]) < int(time.time() * 1000)
+        ]
+        needed = item["horizon_candles"]
+        if len(future) < needed:
+            continue
+        exit_price = float(future[needed - 1][4])
+        entry = item["entry_reference"]
+        move = (exit_price / entry - 1) * 100
+        if item["direction"] == "BEARISH":
+            move *= -1
+        item["exit_reference"] = exit_price
+        item["directional_return_percent"] = round(move, 5)
+        item["outcome"] = "WIN" if move > 0 else "LOSS" if move < 0 else "DRAW"
+        item["status"] = "EVALUATED"
+        item["evaluated_at"] = datetime.now(timezone.utc).isoformat()
+        evaluated += 1
+    except Exception as exc:
+        item["last_error"] = str(exc)[:150]
+
+records = records[-MAX_RECORDS:]
+completed = [x for x in records if x.get("status") == "EVALUATED"]
+wins = sum(x.get("outcome") == "WIN" for x in completed)
+losses = sum(x.get("outcome") == "LOSS" for x in completed)
+draws = sum(x.get("outcome") == "DRAW" for x in completed)
+decided = wins + losses
+accuracy = round(wins / decided * 100, 2) if decided else None
+
+by_tf = {}
+by_grade = {}
+for group_key, target in (
+    ("timeframe", by_tf),
+    ("grade", by_grade)
+):
+    groups = {}
+    for item in completed:
+        groups.setdefault(str(item.get(group_key, "UNKNOWN")), []).append(item)
+    for key, rows in groups.items():
+        w = sum(x.get("outcome") == "WIN" for x in rows)
+        l = sum(x.get("outcome") == "LOSS" for x in rows)
+        n = w + l
+        target[key] = {
+            "evaluated": len(rows),
+            "wins": w,
+            "losses": l,
+            "draws": len(rows) - n,
+            "accuracy_percent": round(w / n * 100, 2) if n else None
+        }
+
+report = {
+    "generated_at": datetime.now(timezone.utc).isoformat(),
+    "method": "historical_close_to_close_directional_validation",
+    "records_total": len(records),
+    "pending": sum(x.get("status") == "PENDING" for x in records),
+    "evaluated": len(completed),
+    "new_signals": added,
+    "newly_evaluated": evaluated,
+    "summary": {
+        "wins": wins,
+        "losses": losses,
+        "draws": draws,
+        "accuracy_percent": accuracy
+    },
+    "by_timeframe": by_tf,
+    "by_grade": by_grade,
+    "records": records
+}
+save(HISTORY, report)
+print(f"Outcome validation: {len(completed)} evaluated, {report['pending']} pending.")

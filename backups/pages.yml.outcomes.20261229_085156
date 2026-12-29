@@ -1,0 +1,69 @@
+name: AI Trading Brain Pro Cloud Engine
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'data/**'
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cloud-pages-deployment
+  cancel-in-progress: true
+
+jobs:
+  cloud-scan-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run cloud market scanner
+        run: python scripts/cloud_scanner.py
+          python scripts/enrich_market_intelligence.py
+          python scripts/build_mtf_confluence.py
+          python scripts/build_signal_quality.py
+          python scripts/build_signal_alerts.py
+
+      - name: Save persistent cloud history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market.json data/history.json data/performance.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update automated cloud market history"
+            git push
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website and cloud data
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Build versioned market API
+        run: python scripts/build_health_report.py
+          python scripts/build_market_api.py
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4

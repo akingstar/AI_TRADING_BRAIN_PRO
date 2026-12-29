@@ -40,6 +40,7 @@ jobs:
           python scripts/enrich_market_intelligence.py
           python scripts/build_mtf_confluence.py
           python scripts/build_signal_quality.py
+          python scripts/build_outcome_validation.py
           python scripts/build_signal_alerts.py
 
       - name: Save persistent cloud history
