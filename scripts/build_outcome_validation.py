@@ -264,6 +264,12 @@ for (symbol, tf), rows in independent_groups.items():
         independent_records.append(item)
         next_allowed = signal_time + int(item.get("horizon_candles", HORIZONS.get(tf, 1))) * duration
 
+independent_records.sort(key=lambda x: (
+    int(x.get("signal_candle_time", 0)),
+    str(x.get("symbol", "")),
+    str(x.get("timeframe", ""))
+))
+
 independent_summary = {
     **summarize(independent_records),
     "selection_method": "greedy_chronological_non_overlapping_per_asset_timeframe",
