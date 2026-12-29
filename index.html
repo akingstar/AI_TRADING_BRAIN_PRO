@@ -761,6 +761,17 @@ document.addEventListener("DOMContentLoaded",()=>{
 <section class="card">
   <h3>Signal Engine</h3>
   <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
+  <div class="atbp-feature-guide">
+    <b>Indicator guide:</b>
+    <ul>
+      <li><b>EMA 9/21:</b> Compares short-term and longer-term average prices to estimate trend direction.</li>
+      <li><b>RSI 14:</b> Measures recent momentum. Higher readings indicate stronger upward momentum; lower readings indicate weaker momentum.</li>
+      <li><b>MACD 12/26/9:</b> Compares moving averages and its signal line to assess momentum confirmation.</li>
+      <li><b>Volume:</b> Compares current trading activity with recent average volume; it can help assess participation, not guarantee direction.</li>
+      <li><b>AI Score:</b> A weighted technical-rule score. It is not a probability of winning.</li>
+    </ul>
+    <b>Decision:</b> CALL and PUT require directional score of at least 70 and a stronger score than the opposite direction. Otherwise the engine returns WAIT.
+  </div>
   <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
   <div id="updated" class="small">Last update: not yet scanned</div>
 </section>
