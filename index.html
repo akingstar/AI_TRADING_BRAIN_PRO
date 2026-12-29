@@ -77,6 +77,45 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>Historical Strategy Backtest</h3>
+    <span class="pill">BINANCE HISTORICAL DATA</span>
+  </div>
+  <div class="controls">
+    <select id="btPair">
+      <option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option>
+      <option>SOLUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option>
+    </select>
+    <select id="btTimeframe">
+      <option>1m</option><option>5m</option><option selected>15m</option>
+      <option>30m</option><option>1h</option><option>4h</option><option>1d</option>
+    </select>
+    <button class="primary" id="btBtn" onclick="runBacktest()">RUN BACKTEST</button>
+    <button onclick="enableAlerts()">ENABLE SIGNAL ALERTS</button>
+  </div>
+  <p id="btMessage">Test EMA 9/21 crossover strategy on historical candles.</p>
+  <div class="grid">
+    <div class="card"><div class="muted">Net P/L</div><div class="metric" id="btPnl">--</div></div>
+    <div class="card"><div class="muted">Win rate</div><div class="metric" id="btWin">--</div></div>
+    <div class="card"><div class="muted">Total trades</div><div class="metric" id="btTrades">--</div></div>
+    <div class="card"><div class="muted">Max drawdown</div><div class="metric" id="btDd">--</div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="muted">Starting equity</div><div class="metric" id="btStart">$1,000</div></div>
+    <div class="card"><div class="muted">Ending equity</div><div class="metric" id="btEnd">--</div></div>
+    <div class="card"><div class="muted">Profit factor</div><div class="metric" id="btPf">--</div></div>
+    <div class="card"><div class="muted">Test candles</div><div class="metric" id="btCandles">--</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>TRADE</th><th>DIRECTION</th><th>ENTRY</th><th>EXIT</th><th>NET P/L</th><th>RESULT</th></tr></thead>
+      <tbody id="btResults"><tr><td colspan="6">No backtest run yet.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="small">Model: EMA 9/21 crossover · Entry/exit at next candle open · 0.1% fee per side · No slippage assumed. Historical results are not a prediction of future performance.</p>
+</section>
+
+<section class="card">
   <h3>Signal Engine</h3>
   <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
   <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
@@ -154,6 +193,7 @@ async function scan(){
     }));
     results=data.filter(Boolean).sort((a,b)=>b.score-a.score);
     renderMarkets();
+    checkSignalAlerts();
     $('scanned').textContent=results.length;
     $('bullish').textContent=results.filter(x=>x.side==='CALL').length;
     $('bearish').textContent=results.filter(x=>x.side==='PUT').length;
@@ -216,6 +256,121 @@ function toggleAuto(){
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoBtn').textContent='AUTO: OFF'}
   else{scan();autoTimer=setInterval(scan,60000);$('autoBtn').textContent='AUTO: ON'}
 }
+
+let alertedSignals=new Set();
+
+async function runBacktest(){
+  const btn=$('btBtn');
+  btn.disabled=true;
+  $('btMessage').textContent='Downloading historical candles...';
+  try{
+    const symbol=$('btPair').value;
+    const tf=$('btTimeframe').value;
+    const candles=await getJSON(API+'/klines?symbol='+symbol+'&interval='+tf+'&limit=500');
+    if(!Array.isArray(candles)||candles.length<40)throw Error('Not enough historical candles');
+
+    const closes=candles.map(x=>Number(x[4]));
+    const opens=candles.map(x=>Number(x[1]));
+    const fast=ema(closes,9),slow=ema(closes,21);
+    const offsetFast=closes.length-fast.length;
+    const offsetSlow=closes.length-slow.length;
+    const f=closes.map((_,i)=>i>=offsetFast?fast[i-offsetFast]:null);
+    const sl=closes.map((_,i)=>i>=offsetSlow?slow[i-offsetSlow]:null);
+
+    let equity=1000,peak=1000,maxDD=0,position=null;
+    let wins=0,grossProfit=0,grossLoss=0;
+    const trades=[];
+    const feeRate=0.001;
+
+    function closePosition(exitPrice,time){
+      if(!position)return;
+      const direction=position.side==='CALL'?1:-1;
+      const gross=direction*(exitPrice-position.entry)/position.entry*position.size;
+      const fees=position.size*feeRate+(position.size+gross)*feeRate;
+      const net=gross-fees;
+      equity+=net;
+      if(net>0){wins++;grossProfit+=net}else{grossLoss+=Math.abs(net)}
+      trades.push({
+        side:position.side,entry:position.entry,exit:exitPrice,
+        pnl:net,time
+      });
+      peak=Math.max(peak,equity);
+      maxDD=Math.max(maxDD,(peak-equity)/peak*100);
+      position=null;
+    }
+
+    for(let i=22;i<candles.length-1;i++){
+      if(f[i]===null||sl[i]===null||f[i-1]===null||sl[i-1]===null)continue;
+      const crossUp=f[i]>sl[i]&&f[i-1]<=sl[i-1];
+      const crossDown=f[i]<sl[i]&&f[i-1]>=sl[i-1];
+      const nextOpen=opens[i+1];
+
+      if(position&&((position.side==='CALL'&&crossDown)||(position.side==='PUT'&&crossUp))){
+        closePosition(nextOpen,candles[i+1][0]);
+      }
+      if(!position&&(crossUp||crossDown)){
+        const size=Math.min(100,equity);
+        if(size>0)position={side:crossUp?'CALL':'PUT',entry:nextOpen,size};
+      }
+    }
+
+    if(position)closePosition(closes.at(-1),candles.at(-1)[0]);
+
+    const net=equity-1000;
+    const winRate=trades.length?wins/trades.length*100:0;
+    const pf=grossLoss===0?(grossProfit>0?'∞':'0'):(grossProfit/grossLoss).toFixed(2);
+
+    $('btPnl').textContent=money(net);
+    $('btPnl').className='metric '+(net>=0?'green':'red');
+    $('btWin').textContent=winRate.toFixed(1)+'%';
+    $('btTrades').textContent=trades.length;
+    $('btDd').textContent=maxDD.toFixed(2)+'%';
+    $('btStart').textContent=money(1000);
+    $('btEnd').textContent=money(equity);
+    $('btPf').textContent=pf;
+    $('btCandles').textContent=candles.length;
+    $('btMessage').textContent=symbol+' · '+tf+' · Historical EMA crossover simulation complete.';
+
+    $('btResults').innerHTML=trades.slice().reverse().map((t,i)=>`
+      <tr>
+        <td>${trades.length-i}</td>
+        <td class="${t.side==='CALL'?'green':'red'}">${t.side}</td>
+        <td>${price(t.entry)}</td>
+        <td>${price(t.exit)}</td>
+        <td class="${t.pnl>=0?'green':'red'}">${money(t.pnl)}</td>
+        <td class="${t.pnl>=0?'green':'red'}">${t.pnl>=0?'WIN':'LOSS'}</td>
+      </tr>`).join('')||'<tr><td colspan="6">No crossover trades in this sample.</td></tr>';
+  }catch(e){
+    $('btMessage').textContent='Backtest error: '+e.message;
+  }finally{btn.disabled=false}
+}
+
+async function enableAlerts(){
+  if(!('Notification' in window)){
+    alert('Browser notifications are not supported.');
+    return;
+  }
+  const permission=await Notification.requestPermission();
+  alert(permission==='granted'?'Signal alerts enabled.':'Notification permission was not granted.');
+}
+
+function checkSignalAlerts(){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  for(const x of results){
+    if(x.side==='WAIT')continue;
+    const key=$('timeframe').value+':'+x.symbol+':'+x.side;
+    if(alertedSignals.has(key))continue;
+    alertedSignals.add(key);
+    try{
+      new Notification('AI Trading Brain · '+x.side,{
+        body:x.symbol+' | Score '+x.score+'/100 | RSI '+x.rsi.toFixed(1),
+        tag:key
+      });
+    }catch(e){}
+  }
+  if(alertedSignals.size>300)alertedSignals=new Set([...alertedSignals].slice(-150));
+}
+
 $('timeframe').addEventListener('change',scan);
 $('limit').addEventListener('change',scan);
 scan();
