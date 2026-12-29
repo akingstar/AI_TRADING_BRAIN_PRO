@@ -300,12 +300,13 @@ recent_windows = {}
 for label, days in (("30D", 30), ("90D", 90)):
     cutoff = now_ms - days * 24 * 60 * 60 * 1000
     recent = [
-        row for row in completed
+        row for row in independent_records
         if int(row.get("signal_candle_time", 0)) >= cutoff
     ]
     recent_windows[label] = {
         **summarize(recent),
         "window_days": days,
+        "selection_method": "non_overlapping_per_asset_timeframe",
         "sample_status": "SUPPORTED_SAMPLE" if len(recent) >= 30 else "LIMITED_SAMPLE"
     }
 
