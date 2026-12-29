@@ -56,6 +56,7 @@ jobs:
           python scripts/build_whale_intelligence.py
           python scripts/build_market_anomaly_engine.py
           python scripts/build_derivatives_intelligence.py
+          python scripts/build_liquidation_risk.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py
 

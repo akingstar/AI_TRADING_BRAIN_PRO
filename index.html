@@ -3619,5 +3619,45 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiLiquidationRisk">
+ <h3>AI Liquidation & Leverage Cascade Risk</h3>
+ <div class="grid" id="liquidationMetrics"></div>
+ <p id="liquidationStatus">Loading leverage risk data…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Risk score</th><th>Risk level</th><th>Crowding</th><th>Funding</th><th>ATR %</th></tr></thead>
+   <tbody id="liquidationRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/liquidation_risk.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for leverage risk scan");
+   const d=await r.json(),s=d.summary||{};
+   const items=[
+    ["Analyzed",s.markets_analyzed],
+    ["High risk",s.high_risk],
+    ["Elevated",s.elevated],
+    ["Moderate",s.moderate],
+    ["Long crowded",s.long_crowding],
+    ["Short crowded",s.short_crowding]
+   ];
+   el("liquidationMetrics").innerHTML=items.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("liquidationStatus").textContent="Updated: "+d.generated_at+" · "+d.warning;
+   el("liquidationRows").innerHTML=(d.markets||[]).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.risk_score)}</td><td>${esc(x.risk_level)}</td><td>${esc(x.crowding_bias)}</td><td>${esc(x.funding_rate)}</td><td>${esc(x.atr_pct)}</td></tr>`
+   ).join("");
+  }catch(e){el("liquidationStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
