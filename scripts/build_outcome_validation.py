@@ -127,6 +127,30 @@ for group_key, target in (
             "accuracy_percent": round(w / n * 100, 2) if n else None
         }
 
+def summarize(rows):
+    wins = sum(x.get("outcome") == "WIN" for x in rows)
+    losses = sum(x.get("outcome") == "LOSS" for x in rows)
+    draws = sum(x.get("outcome") == "DRAW" for x in rows)
+    decided = wins + losses
+    return {
+        "evaluated": len(rows),
+        "wins": wins,
+        "losses": losses,
+        "draws": draws,
+        "accuracy_percent": round(wins / decided * 100, 2) if decided else None
+    }
+
+asset_groups = {}
+asset_tf_groups = {}
+for item in completed:
+    symbol = str(item.get("symbol", "UNKNOWN"))
+    timeframe = str(item.get("timeframe", "UNKNOWN"))
+    asset_groups.setdefault(symbol, []).append(item)
+    asset_tf_groups.setdefault(symbol + "|" + timeframe, []).append(item)
+
+by_asset = {key: summarize(rows) for key, rows in asset_groups.items()}
+by_asset_timeframe = {key: summarize(rows) for key, rows in asset_tf_groups.items()}
+
 report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
     "method": "historical_close_to_close_directional_validation",
@@ -143,6 +167,8 @@ report = {
     },
     "by_timeframe": by_tf,
     "by_grade": by_grade,
+    "by_asset": by_asset,
+    "by_asset_timeframe": by_asset_timeframe,
     "records": records
 }
 save(HISTORY, report)

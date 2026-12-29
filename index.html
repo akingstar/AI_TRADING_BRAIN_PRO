@@ -3941,6 +3941,16 @@ scan();
   <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
   <tbody id="outcomeTimeframes"></tbody>
  </table></div>
+ <h4>Asset-wise Historical Performance</h4>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
+  <tbody id="outcomeAssets"></tbody>
+ </table></div>
+ <h4>Asset + Timeframe Breakdown</h4>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Asset | Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Accuracy</th></tr></thead>
+  <tbody id="outcomeAssetTimeframes"></tbody>
+ </table></div>
  <h4>Quality Grade Results</h4>
  <div class="tablewrap"><table>
   <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Accuracy</th></tr></thead>
@@ -3969,6 +3979,12 @@ scan();
     `<tr><td>${esc(k)}</td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td>${grade?"":`<td>${esc(v.draws)}</td>`}<td>${pct(v.accuracy_percent)}</td></tr>`
    ).join("")||`<tr><td colspan="${grade?5:6}">No evaluated records yet.</td></tr>`;
    $("outcomeTimeframes").innerHTML=render(d.by_timeframe);
+   const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
+   const assetRows=obj=>ranked(obj).map(([k,v])=>
+    `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td></tr>`
+   ).join("")||'<tr><td colspan="6">No evaluated asset records yet.</td></tr>';
+   $("outcomeAssets").innerHTML=assetRows(d.by_asset);
+   $("outcomeAssetTimeframes").innerHTML=assetRows(d.by_asset_timeframe);
    $("outcomeGrades").innerHTML=render(d.by_grade,true);
   }catch(e){
    $("outcomeStatus").textContent="UNAVAILABLE";
