@@ -2029,5 +2029,87 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="mtfIntelligencePro">
+ <div class="top"><h3>AI Multi-Timeframe Intelligence Pro</h3><b id="mtfStatus">CLOUD DATA</b></div>
+ <div class="grid">
+  <div class="metric"><span>Assets Analyzed</span><b id="mtfAssets">0</b></div>
+  <div class="metric"><span>Bullish Alignment</span><b id="mtfBull">0</b></div>
+  <div class="metric"><span>Bearish Alignment</span><b id="mtfBear">0</b></div>
+  <div class="metric"><span>Conflicts</span><b id="mtfConflict">0</b></div>
+ </div>
+ <div class="controls">
+  <label>Minimum alignment
+   <select id="mtfMinimum"><option value="50">50%</option><option value="60">60%</option><option value="70" selected>70%</option><option value="80">80%</option><option value="90">90%</option></select>
+  </label>
+  <button id="mtfRefresh" class="secondary">Refresh Cloud Analysis</button>
+ </div>
+ <div id="mtfSummary" style="margin:12px 0">Loading multi-timeframe market intelligence…</div>
+ <div class="tablewrap"><table><thead><tr><th>Asset</th><th>5m</th><th>15m</th><th>1h</th><th>4h</th><th>Alignment</th><th>Decision</th></tr></thead><tbody id="mtfRows"><tr><td colspan="7">Waiting for cloud data</td></tr></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Alignment is a rule-based confluence score, not a calibrated probability or guaranteed trading signal.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_MTF_INTELLIGENCE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ let latest=null;
+ const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const side=v=>{
+  const s=String(v||"").toUpperCase();
+  return s.includes("CALL")||s.includes("BUY")||s.includes("BULL")?1:
+   s.includes("PUT")||s.includes("SELL")||s.includes("BEAR")?-1:0;
+ };
+ function timeframeSignal(row,tf){
+  const values=row.timeframes||row.signals||row;
+  const x=values[tf]||values[tf.toUpperCase()]||{};
+  return side(typeof x==="string"?x:x.signal||x.action||x.direction||x.trend);
+ }
+ function analyze(data){
+  let rows=data.markets||data.assets||data.results||data.signals||[];
+  if(!Array.isArray(rows)&&data.timeframes&&typeof data.timeframes==="object"){
+   rows=Object.entries(data.timeframes).map(([symbol,v])=>({symbol,timeframes:v}));
+  }
+  if(!Array.isArray(rows))rows=[];
+  const results=rows.map(r=>{
+   const tfs=["5m","15m","1h","4h"].map(tf=>timeframeSignal(r,tf));
+   const active=tfs.filter(Boolean);
+   const bull=active.filter(x=>x>0).length,bear=active.filter(x=>x<0).length;
+   const alignment=active.length?Math.round(Math.max(bull,bear)/active.length*100):0;
+   const conflict=bull>0&&bear>0;
+   const direction=bull>bear?"CALL":bear>bull?"PUT":"WAIT";
+   const decision=active.length<2||conflict||alignment<Number($("mtfMinimum").value)?"WAIT":direction;
+   return {symbol:r.symbol||r.asset||r.pair||"—",tfs,alignment,conflict,decision};
+  }).sort((a,b)=>b.alignment-a.alignment);
+  $("mtfAssets").textContent=results.length;
+  $("mtfBull").textContent=results.filter(x=>x.decision==="CALL").length;
+  $("mtfBear").textContent=results.filter(x=>x.decision==="PUT").length;
+  $("mtfConflict").textContent=results.filter(x=>x.conflict).length;
+  $("mtfRows").innerHTML=results.slice(0,50).map(x=>{
+   const label=v=>v>0?"CALL":v<0?"PUT":"—";
+   return `<tr><td>${safe(x.symbol)}</td>${x.tfs.map(v=>`<td>${label(v)}</td>`).join("")}<td>${x.alignment}%</td><td>${x.conflict?"CONFLICT":x.decision}</td></tr>`;
+  }).join("")||'<tr><td colspan="7">No compatible timeframe records in cloud data.</td></tr>';
+  $("mtfSummary").textContent=results.length+" assets evaluated. WAIT is used when timeframe data is insufficient, conflicting or below the selected threshold.";
+  $("mtfStatus").textContent="UPDATED";
+ }
+ async function load(){
+  $("mtfStatus").textContent="LOADING";
+  try{
+   const r=await fetch("./data/api/latest.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Cloud API unavailable");
+   latest=await r.json();
+   const market=latest.market||latest;
+   analyze(market);
+  }catch(e){
+   $("mtfStatus").textContent="UNAVAILABLE";
+   $("mtfSummary").textContent="Cloud data could not be loaded: "+e.message;
+  }
+ }
+ $("mtfRefresh").addEventListener("click",load);
+ $("mtfMinimum").addEventListener("change",()=>{if(latest)analyze(latest.market||latest);});
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
