@@ -2505,5 +2505,97 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiPortfolioStressLab">
+ <div class="top"><h3>AI Portfolio Stress Test Simulator</h3><b id="stressStatus">SIMULATION</b></div>
+ <div class="grid">
+  <div class="metric"><span>Starting Capital</span><b id="stressCapital">$10,000</b></div>
+  <div class="metric"><span>Stressed Equity</span><b id="stressEquity">—</b></div>
+  <div class="metric"><span>Estimated Loss</span><b id="stressLoss">—</b></div>
+  <div class="metric"><span>Recovery Needed</span><b id="stressRecovery">—</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <label>Portfolio capital <input id="stressInputCapital" type="number" min="1" value="10000"></label>
+  <label>Market scenario
+   <select id="stressScenario">
+    <option value="mild">Mild correction (-10%)</option>
+    <option value="bear">Bear market (-25%)</option>
+    <option value="crash">Severe crash (-40%)</option>
+    <option value="extreme">Extreme crash (-60%)</option>
+    <option value="custom">Custom shock</option>
+   </select>
+  </label>
+  <label>Custom shock % <input id="stressCustom" type="number" value="-20" min="-95" max="100"></label>
+  <button type="button" id="stressRun">Run Stress Test</button>
+ </div>
+ <div class="tablewrap"><table><thead><tr><th>Scenario</th><th>Market Shock</th><th>Portfolio Impact</th><th>Remaining Equity</th><th>Recovery</th></tr></thead><tbody id="stressRows"></tbody></table></div>
+ <div id="stressMessage" style="margin-top:12px">Illustrative scenarios use configurable exposure assumptions.</div>
+ <p style="font-size:12px;opacity:.7">This is a deterministic shock simulation, not a forecast. Actual losses depend on position sizes, leverage, liquidity, correlations and execution costs.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_PORTFOLIO_STRESS */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const scenarios=[
+  {name:"Mild correction",shock:-10},
+  {name:"Bear market",shock:-25},
+  {name:"Severe crash",shock:-40},
+  {name:"Extreme crash",shock:-60}
+ ];
+ const money=n=>n.toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:2});
+ function getExposure(){
+  try{
+   const p=window.paper;
+   const trades=Array.isArray(p?.trades)?p.trades:[];
+   const open=trades.filter(t=>String(t.status||"").toUpperCase()!=="CLOSED");
+   let total=0;
+   for(const t of open){
+    const value=Number(t.amount??t.notional??t.investment??0);
+    if(Number.isFinite(value)&&value>0)total+=value;
+   }
+   return {value:total,known:open.length>0&&total>0};
+  }catch{return {value:0,known:false};}
+ }
+ function calculate(capital,shock,exposure){
+  const fraction=Math.min(1,exposure.value/capital);
+  const portfolioImpact=exposure.known?shock*fraction:shock;
+  const loss=capital*Math.abs(portfolioImpact)/100;
+  const equity=capital-loss;
+  return {loss,equity,impact:portfolioImpact,recovery:equity>0?(loss/equity)*100:Infinity};
+ }
+ function render(){
+  const capital=Number($("stressInputCapital").value);
+  if(!Number.isFinite(capital)||capital<=0){
+   $("stressMessage").textContent="Enter a positive starting capital.";return;
+  }
+  const scenario=$("stressScenario").value;
+  const shock=scenario==="custom"?Number($("stressCustom").value):scenarios.find(x=>x.name.toLowerCase().startsWith(scenario))?.shock??-10;
+  if(!Number.isFinite(shock)||shock<-95||shock>100){
+   $("stressMessage").textContent="Shock must be between -95% and +100%.";return;
+  }
+  const exposure=getExposure();
+  const current=calculate(capital,shock,exposure);
+  $("stressCapital").textContent=money(capital);
+  $("stressEquity").textContent=money(current.equity);
+  $("stressLoss").textContent=money(current.loss);
+  $("stressRecovery").textContent=Number.isFinite(current.recovery)?current.recovery.toFixed(2)+"%":"—";
+  const rows=scenarios.map(s=>{
+   const x=calculate(capital,s.shock,exposure);
+   return `<tr><td>${s.name}</td><td>${s.shock}%</td><td>${x.impact.toFixed(2)}%</td><td>${money(x.equity)}</td><td>${x.recovery.toFixed(2)}%</td></tr>`;
+  });
+  const custom=calculate(capital,shock,exposure);
+  rows.unshift(`<tr><td>Selected scenario</td><td>${shock}%</td><td>${custom.impact.toFixed(2)}%</td><td>${money(custom.equity)}</td><td>${custom.recovery.toFixed(2)}%</td></tr>`);
+  $("stressRows").innerHTML=rows.join("");
+  $("stressStatus").textContent="CALCULATED";
+  $("stressMessage").textContent=exposure.known?
+   "Exposure estimate uses detected open paper positions. The model assumes a uniform shock across exposed capital; it does not model asset-specific beta or correlation.":
+   "No reliable open-position exposure was detected. Results conservatively apply the selected market shock to the full starting capital as a scenario assumption, not measured portfolio exposure.";
+ }
+ $("stressRun").addEventListener("click",render);
+ $("stressScenario").addEventListener("change",render);
+ render();
+})();
+</script>
+
 </body>
 </html>
