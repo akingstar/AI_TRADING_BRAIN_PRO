@@ -272,11 +272,28 @@ for item in independent_records:
     ))
     edge_groups.setdefault(key, []).append(item)
 
+def classify_edge(summary, decisive):
+    if decisive < 30:
+        return "LIMITED_SAMPLE"
+    low = summary.get("net_accuracy_95ci_low")
+    high = summary.get("net_accuracy_95ci_high")
+    breakeven = summary.get("net_break_even_win_rate_percent")
+    expectancy = summary.get("average_net_return_percent")
+    if low is not None and breakeven is not None and expectancy is not None:
+        if low > breakeven and expectancy > 0:
+            return "POSITIVE_EDGE_EVIDENCE"
+    if high is not None and breakeven is not None and expectancy is not None:
+        if high < breakeven and expectancy < 0:
+            return "NEGATIVE_EDGE_EVIDENCE"
+    return "NO_CONFIRMED_EDGE"
+
+
 by_asset_timeframe_direction = {
     key: {
         **summarize(rows),
         "decisive_trades": sum(x.get("net_outcome") in ("WIN", "LOSS") for x in rows),
         "evidence_status": "SUPPORTED_SAMPLE" if sum(x.get("net_outcome") in ("WIN", "LOSS") for x in rows) >= 30 else "LIMITED_SAMPLE",
+        "edge_assessment": classify_edge(summarize(rows), sum(x.get("net_outcome") in ("WIN", "LOSS") for x in rows)),
         "selection_method": "non_overlapping_per_asset_timeframe"
     }
     for key, rows in edge_groups.items()
