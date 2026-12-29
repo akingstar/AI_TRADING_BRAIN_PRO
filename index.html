@@ -2443,6 +2443,18 @@ scan();
 
 <section class="card" id="paperOrderManager">
  <div class="top"><h3>AI Paper Order Management</h3><b id="pomState">DEMO ONLY</b></div>
+ <div class="small atbp-feature-guide">
+  <b>How to use:</b>
+  <ul>
+   <li><b>Symbol:</b> Enter an asset such as BTCUSDT. A current locally available price is needed for a MARKET fill.</li>
+   <li><b>BUY / SELL:</b> Select the simulated order direction.</li>
+   <li><b>MARKET:</b> Attempts an immediate simulated fill using the latest locally available price. If no price is available, the order is rejected.</li>
+   <li><b>LIMIT:</b> Requires a limit price and stays pending until a later observed price meets its fill condition. You can cancel pending orders.</li>
+   <li><b>Quantity:</b> Sets the simulated asset amount. Stop Loss and Take Profit are optional reference levels.</li>
+   <li><b>Order Status:</b> Pending means waiting; Filled means simulated execution; Cancelled means manually stopped; Rejected means invalid input or unavailable price.</li>
+  </ul>
+  <b>Important:</b> Demo simulation only. Orders are stored in this browser, not sent to an exchange. Limit fills depend on prices observed while the page is active; SL/TP are not guaranteed live exchange protections.
+ </div>
  <div class="controls">
   <label>Symbol<input id="pomSymbol" placeholder="BTCUSDT" maxlength="24"></label>
   <label>Side<select id="pomSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
