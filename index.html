@@ -977,7 +977,9 @@ function analyse(symbol,ticker,candles){
     !(consensusPass&&((baseSide==='CALL'&&consensusCall>consensusPut)||
                       (baseSide==='PUT'&&consensusPut>consensusCall)));
   const side=consensusBlocked?'WAIT':baseSide;
-  const pattern=detectRepeatPattern(candles,side==='WAIT'?'CALL':side);
+  const pattern=side==='WAIT'
+    ?{label:'DIRECTION NOT SELECTED',samples:0,wins:0,rate:0,similarity:0}
+    :detectRepeatPattern(candles,side);
   return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked,trendStrength,trendPass,patternLabel:pattern.label,patternSamples:pattern.samples,patternWins:pattern.wins,patternRate:pattern.rate,patternSimilarity:pattern.similarity};
 }
 async function getJSON(url){
