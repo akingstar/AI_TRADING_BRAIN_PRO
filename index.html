@@ -2834,5 +2834,91 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiLiveMTFMatrix">
+ <div class="top"><h3>AI Live Multi-Timeframe Intelligence</h3><b id="mtfLiveStatus">CONNECTING</b></div>
+ <div class="controls">
+  <input id="mtfSymbolSearch" placeholder="Search symbol e.g. BTCUSDT">
+  <select id="mtfRegimeFilter">
+   <option value="ALL">All regimes</option>
+   <option value="TRENDING">Trending</option>
+   <option value="RANGING">Ranging</option>
+   <option value="HIGH_VOLATILITY">High volatility</option>
+  </select>
+ </div>
+ <div id="mtfLiveSummary" class="grid"></div>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Asset</th><th>5m</th><th>15m</th><th>1h</th><th>4h</th><th>RSI 5m</th><th>Regime</th></tr></thead>
+   <tbody id="mtfLiveRows"><tr><td colspan="7">Loading intelligence data…</td></tr></tbody>
+  </table>
+ </div>
+ <p id="mtfLiveUpdated" style="font-size:12px;opacity:.7"></p>
+ <p style="font-size:12px;opacity:.7">Technical indicators are descriptive market context, not calibrated win probabilities or guaranteed trading signals.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_LIVE_MTF_MATRIX */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const trendCell=x=>{
+  if(!x)return "—";
+  const t=x.trend||"—";
+  return `<span>${safe(t)}</span>`;
+ };
+ let records={};
+ function render(){
+  const query=($("mtfSymbolSearch").value||"").trim().toUpperCase();
+  const regime=$("mtfRegimeFilter").value;
+  const entries=Object.entries(records).filter(([symbol,frames])=>{
+   if(query&&!symbol.includes(query))return false;
+   const vals=Object.values(frames);
+   return regime==="ALL"||vals.some(x=>x.regime===regime);
+  });
+  $("mtfLiveRows").innerHTML=entries.length?entries.map(([symbol,f])=>{
+   const base=f["5m"]||f["15m"]||f["1h"]||f["4h"]||{};
+   return `<tr>
+    <td><b>${safe(symbol)}</b></td>
+    <td>${trendCell(f["5m"])}</td>
+    <td>${trendCell(f["15m"])}</td>
+    <td>${trendCell(f["1h"])}</td>
+    <td>${trendCell(f["4h"])}</td>
+    <td>${safe(f["5m"]?.rsi14??"—")}</td>
+    <td>${safe(base.regime||"—")}</td>
+   </tr>`;
+  }).join(""):'<tr><td colspan="7">No matching intelligence records.</td></tr>';
+ }
+ async function load(){
+  try{
+   const response=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!response.ok)throw Error("Market data not published");
+   const data=await response.json();
+   const intelligence=data.market_intelligence||{};
+   records=intelligence.results||{};
+   const assets=Object.keys(records);
+   const frames=Object.values(records).flatMap(x=>Object.values(x));
+   const bullish=frames.filter(x=>x.trend==="BULLISH").length;
+   const bearish=frames.filter(x=>x.trend==="BEARISH").length;
+   const volatile=frames.filter(x=>x.regime==="HIGH_VOLATILITY").length;
+   $("mtfLiveStatus").textContent=assets.length?"LIVE DATA":"NO DATA";
+   $("mtfLiveSummary").innerHTML=[
+    ["Assets",assets.length],["Timeframe records",frames.length],
+    ["Bullish readings",bullish],["Bearish readings",bearish],
+    ["High volatility",volatile]
+   ].map(([k,v])=>`<div class="metric"><span>${safe(k)}</span><b>${safe(v)}</b></div>`).join("");
+   $("mtfLiveUpdated").textContent="Intelligence generated: "+(intelligence.generated_at||"timestamp unavailable")+" · Source: "+(intelligence.source||"unknown");
+   render();
+  }catch(e){
+   $("mtfLiveStatus").textContent="UNAVAILABLE";
+   $("mtfLiveRows").innerHTML=`<tr><td colspan="7">${safe(e.message)}</td></tr>`;
+  }
+ }
+ $("mtfSymbolSearch").addEventListener("input",render);
+ $("mtfRegimeFilter").addEventListener("change",render);
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
