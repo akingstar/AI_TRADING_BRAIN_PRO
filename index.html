@@ -2806,5 +2806,33 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCloudSignalFeed">
+ <div class="top"><h3>AI Cloud Signal Feed</h3><b id="cloudAlertCount">0 NEW</b></div>
+ <div id="cloudAlertList">Loading cloud alerts…</div>
+ <p style="font-size:12px;opacity:.7">New signal means a newly observed symbol/timeframe/direction combination. It is not a guaranteed entry or a trade recommendation.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_CLOUD_SIGNAL_FEED */
+(async()=>{
+ const root=document.getElementById("cloudAlertList");
+ try{
+  const r=await fetch("./data/alerts.json?ts="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw Error("Cloud alert feed not published yet");
+  const d=await r.json(),items=Array.isArray(d.alerts)?d.alerts:[];
+  document.getElementById("cloudAlertCount").textContent=(d.new_alert_count||0)+" NEW";
+  if(!items.length){root.textContent="No CALL/PUT signals detected in the latest scanner data.";return;}
+  root.innerHTML=items.slice(0,30).map(a=>{
+   const score=a.score==null?"":` · Score: ${String(a.score)}`;
+   const date=a.detected_at?new Date(a.detected_at).toLocaleString():"";
+   return `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--border, #8884);padding:9px 2px">
+    <div><b>${String(a.symbol||"").replace(/[<>&"]/g,"")}</b> · ${String(a.timeframe||"").replace(/[<>&"]/g,"")}<div style="font-size:12px;opacity:.7">${date}${score}</div></div>
+    <b>${String(a.side||"").replace(/[<>&"]/g,"")}</b>
+   </div>`;
+  }).join("");
+ }catch(e){root.textContent=e.message;}
+})();
+</script>
+
 </body>
 </html>

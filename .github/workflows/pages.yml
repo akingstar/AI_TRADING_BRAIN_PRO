@@ -37,6 +37,7 @@ jobs:
 
       - name: Run cloud market scanner
         run: python scripts/cloud_scanner.py
+          python scripts/build_signal_alerts.py
 
       - name: Save persistent cloud history
         run: |
