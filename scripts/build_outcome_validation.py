@@ -357,6 +357,8 @@ for label, days in (("30D", 30), ("90D", 90)):
             **current,
             "prior_period_net_accuracy_percent": baseline_accuracy,
             "prior_period_evaluated": baseline.get("evaluated", 0),
+            "recent_sample_coverage_percent": round(100 * len(rows) / max(1, len(independent_records)), 2),
+            "prior_sample_coverage_percent": round(100 * len(baseline_rows) / max(1, len(independent_records)), 2),
             "accuracy_delta_vs_prior_period_pp": delta,
             "comparison_status": comparison_status(
                 current_accuracy, baseline_accuracy,
@@ -380,6 +382,8 @@ for label, days in (("30D", 30), ("90D", 90)):
         "future_timestamp_records_excluded": future_excluded,
         "prior_period_net_accuracy_percent": baseline_accuracy,
         "prior_period_evaluated": prior_summary.get("evaluated", 0),
+        "recent_sample_coverage_percent": round(100 * len(recent) / max(1, len(independent_records)), 2),
+        "prior_sample_coverage_percent": round(100 * len(prior) / max(1, len(independent_records)), 2),
         "accuracy_delta_vs_prior_period_pp": delta,
         "comparison_status": comparison_status(
             current_accuracy, baseline_accuracy,
