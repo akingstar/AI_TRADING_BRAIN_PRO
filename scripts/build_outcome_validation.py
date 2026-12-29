@@ -303,77 +303,89 @@ for label, days in (("30D", 30), ("90D", 90)):
         row for row in independent_records
         if cutoff <= int(row.get("signal_candle_time", 0)) <= now_ms
     ]
+    prior = [
+        row for row in independent_records
+        if int(row.get("signal_candle_time", 0)) < cutoff
+    ]
     future_excluded = sum(
         int(row.get("signal_candle_time", 0)) > now_ms
         for row in independent_records
     )
+    recent_summary = summarize(recent)
+    prior_summary = summarize(prior)
+
+    def comparison_status(current, baseline, current_count, baseline_count):
+        if current_count < 30 or baseline_count < 30 or current is None or baseline is None:
+            return "INSUFFICIENT_SAMPLE"
+        delta = float(current) - float(baseline)
+        if delta >= 2:
+            return "STRONGER"
+        if delta <= -2:
+            return "WEAKER"
+        return "NEAR_BASELINE"
+
     recent_direction_groups = {}
-    for item in recent:
-        direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
-        if direction in ("CALL", "BULLISH", "BUY"):
-            direction = "CALL"
-        elif direction in ("PUT", "BEARISH", "SELL"):
-            direction = "PUT"
-        else:
-            continue
-        recent_direction_groups.setdefault(direction, []).append(item)
+    prior_direction_groups = {}
+
+    for collection, destination in (
+        (recent, recent_direction_groups),
+        (prior, prior_direction_groups)
+    ):
+        for item in collection:
+            direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
+            if direction in ("CALL", "BULLISH", "BUY"):
+                direction = "CALL"
+            elif direction in ("PUT", "BEARISH", "SELL"):
+                direction = "PUT"
+            else:
+                continue
+            destination.setdefault(direction, []).append(item)
+
+    recent_by_direction = {}
+    for direction, rows in recent_direction_groups.items():
+        current = summarize(rows)
+        baseline_rows = prior_direction_groups.get(direction, [])
+        baseline = summarize(baseline_rows)
+        current_accuracy = current.get("net_accuracy_percent")
+        baseline_accuracy = baseline.get("net_accuracy_percent")
+        delta = (
+            round(float(current_accuracy) - float(baseline_accuracy), 2)
+            if current_accuracy is not None and baseline_accuracy is not None
+            else None
+        )
+        recent_by_direction[direction] = {
+            **current,
+            "prior_period_net_accuracy_percent": baseline_accuracy,
+            "prior_period_evaluated": baseline.get("evaluated", 0),
+            "accuracy_delta_vs_prior_period_pp": delta,
+            "comparison_status": comparison_status(
+                current_accuracy, baseline_accuracy,
+                len(rows), len(baseline_rows)
+            ),
+            "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
+        }
+
+    current_accuracy = recent_summary.get("net_accuracy_percent")
+    baseline_accuracy = prior_summary.get("net_accuracy_percent")
+    delta = (
+        round(float(current_accuracy) - float(baseline_accuracy), 2)
+        if current_accuracy is not None and baseline_accuracy is not None
+        else None
+    )
 
     recent_windows[label] = {
-        **summarize(recent),
+        **recent_summary,
         "window_days": days,
         "selection_method": "non_overlapping_per_asset_timeframe",
         "future_timestamp_records_excluded": future_excluded,
-        "all_time_independent_net_accuracy_percent": independent_summary.get("net_accuracy_percent"),
-        "accuracy_delta_vs_all_time_pp": (
-            round(float(summarize(recent).get("net_accuracy_percent")) - float(independent_summary.get("net_accuracy_percent")), 2)
-            if summarize(recent).get("net_accuracy_percent") is not None
-            and independent_summary.get("net_accuracy_percent") is not None
-            else None
+        "prior_period_net_accuracy_percent": baseline_accuracy,
+        "prior_period_evaluated": prior_summary.get("evaluated", 0),
+        "accuracy_delta_vs_prior_period_pp": delta,
+        "comparison_status": comparison_status(
+            current_accuracy, baseline_accuracy,
+            len(recent), len(prior)
         ),
-        "comparison_status": (
-            "INSUFFICIENT_SAMPLE"
-            if len(recent) < 30 or int(independent_summary.get("evaluated", 0)) < 30
-            else "STRONGER" if (
-                summarize(recent).get("net_accuracy_percent") is not None
-                and independent_summary.get("net_accuracy_percent") is not None
-                and float(summarize(recent)["net_accuracy_percent"]) - float(independent_summary["net_accuracy_percent"]) >= 2
-            )
-            else "WEAKER" if (
-                summarize(recent).get("net_accuracy_percent") is not None
-                and independent_summary.get("net_accuracy_percent") is not None
-                and float(summarize(recent)["net_accuracy_percent"]) - float(independent_summary["net_accuracy_percent"]) <= -2
-            )
-            else "NEAR_BASELINE"
-        ),
-        "by_direction": {
-            direction: {
-                **summarize(rows),
-                "all_time_net_accuracy_percent": independent_by_direction.get(direction, {}).get("net_accuracy_percent"),
-                "accuracy_delta_vs_all_time_pp": (
-                    round(float(summarize(rows).get("net_accuracy_percent")) - float(independent_by_direction[direction].get("net_accuracy_percent")), 2)
-                    if summarize(rows).get("net_accuracy_percent") is not None
-                    and independent_by_direction.get(direction, {}).get("net_accuracy_percent") is not None
-                    else None
-                ),
-                "comparison_status": (
-                    "INSUFFICIENT_SAMPLE"
-                    if len(rows) < 30 or int(independent_by_direction.get(direction, {}).get("evaluated", 0)) < 30
-                    else "STRONGER" if (
-                        summarize(rows).get("net_accuracy_percent") is not None
-                        and independent_by_direction[direction].get("net_accuracy_percent") is not None
-                        and float(summarize(rows)["net_accuracy_percent"]) - float(independent_by_direction[direction]["net_accuracy_percent"]) >= 2
-                    )
-                    else "WEAKER" if (
-                        summarize(rows).get("net_accuracy_percent") is not None
-                        and independent_by_direction[direction].get("net_accuracy_percent") is not None
-                        and float(summarize(rows)["net_accuracy_percent"]) - float(independent_by_direction[direction]["net_accuracy_percent"]) <= -2
-                    )
-                    else "NEAR_BASELINE"
-                ),
-                "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
-            }
-            for direction, rows in recent_direction_groups.items()
-        },
+        "by_direction": recent_by_direction,
         "sample_status": "SUPPORTED_SAMPLE" if len(recent) >= 30 else "LIMITED_SAMPLE"
     }
 
