@@ -3659,5 +3659,45 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiSmartMoneyIntelligence">
+ <h3>AI Institutional Market Structure & Smart Money</h3>
+ <div class="grid" id="smartMoneyMetrics"></div>
+ <p id="smartMoneyStatus">Loading market structure…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Structure</th><th>CHoCH</th><th>Direction</th><th>Volume ratio</th><th>Sweep</th></tr></thead>
+   <tbody id="smartMoneyRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/smart_money_intelligence.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for smart-money scan");
+   const d=await r.json(),s=d.summary||{};
+   const items=[
+    ["Analyzed",s.markets_analyzed],
+    ["Bullish",s.bullish],
+    ["Bearish",s.bearish],
+    ["Bullish sweeps",s.bullish_sweeps],
+    ["Bearish sweeps",s.bearish_sweeps],
+    ["CHoCH",s.choch]
+   ];
+   el("smartMoneyMetrics").innerHTML=items.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("smartMoneyStatus").textContent="Updated: "+d.generated_at+" · "+d.warning;
+   el("smartMoneyRows").innerHTML=(d.markets||[]).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.structure)}</td><td>${esc(x.character_change)}</td><td>${esc(x.direction)}</td><td>${esc(x.volume_ratio)}</td><td>${x.bullish_sweep?"Bullish":x.bearish_sweep?"Bearish":"None"}</td></tr>`
+   ).join("");
+  }catch(e){el("smartMoneyStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
