@@ -45,6 +45,7 @@ jobs:
           python scripts/build_capital_intelligence.py
           python scripts/enforce_capital_limits.py
           python scripts/build_signal_freshness.py
+          python scripts/atomic_market_publish.py
           python scripts/validate_market_release.py
           python scripts/cloud_reliability_report.py
           python scripts/build_data_vault.py
