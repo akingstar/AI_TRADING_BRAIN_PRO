@@ -1525,8 +1525,8 @@ function renderAiLearningDashboard(){
   el('aiPendingCount').textContent=pending;
   el('aiAssetCount').textContent=assets.size;
   el('aiProfileCount').textContent=mature.length;
-  el('aiLearningState').textContent=done.length>=20?'LEARNING ACTIVE':'WARMING UP';
-  el('aiLearningNote').textContent=done.length<20?'Collecting verified outcomes. Filtering starts after 20 completed results for the same asset, timeframe and direction, only when win rate is below 40%.':'Learning from '+done.length+' completed outcomes. '+weak.length+' mature profiles meet the low-performance filter. This is rule-based historical learning.';
+  el('aiLearningState').textContent=done.length>=10?'LEARNING ACTIVE':'WARMING UP';
+  el('aiLearningNote').textContent=done.length<20?'Collecting verified outcomes. Filtering starts after 10 completed results for the same asset, timeframe and direction, only when win rate is below 40%.':'Learning from '+done.length+' completed outcomes. '+weak.length+' mature profiles meet the low-performance filter. This is rule-based historical learning.';
 
   el('aiAssetRows').innerHTML=[...assets.entries()].sort((a,b)=>(b[1].wins+b[1].losses)-(a[1].wins+a[1].losses)).slice(0,30).map(([symbol,a])=>{
     const n=a.wins+a.losses;
@@ -1535,7 +1535,7 @@ function renderAiLearningDashboard(){
 
   el('aiLearningRows').innerHTML=[...profiles.values()].sort((a,b)=>(b.wins+b.losses)-(a.wins+a.losses)).slice(0,30).map(x=>{
     const n=x.wins+x.losses,wr=x.wins/n*100;
-    return `<tr><td>${x.symbol}</td><td>${x.tf}</td><td>${x.side}</td><td>${n}</td><td>${wr.toFixed(1)}%</td><td>${n<20?'COLLECTING':wr<40?'WAIT FILTER':'NO FILTER'}</td></tr>`;
+    return `<tr><td>${x.symbol}</td><td>${x.tf}</td><td>${x.side}</td><td>${n}</td><td>${wr.toFixed(1)}%</td><td>${n<10?'COLLECTING':wr<40?'WAIT FILTER':'NO FILTER'}</td></tr>`;
   }).join('')||'<tr><td colspan="6">No learning profiles yet.</td></tr>';
 
   const consensusRows=[...consensus.values()].sort((a,b)=>a.votes-b.votes);
