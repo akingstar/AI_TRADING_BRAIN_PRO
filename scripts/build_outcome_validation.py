@@ -123,6 +123,7 @@ def net_summary(rows):
     average_win = sum(winning_values) / len(winning_values) if winning_values else None
     average_loss = sum(losing_values) / len(losing_values) if losing_values else None
     payoff_ratio = round(average_win / abs(average_loss), 3) if average_win is not None and average_loss is not None and average_loss else None
+    break_even = round(abs(average_loss) / (average_win + abs(average_loss)) * 100, 2) if average_win is not None and average_loss is not None and average_win + abs(average_loss) else None
     return {
         "net_wins": wins,
         "net_losses": losses,
@@ -132,6 +133,7 @@ def net_summary(rows):
         "average_net_win_percent": round(average_win, 5) if average_win is not None else None,
         "average_net_loss_percent": round(average_loss, 5) if average_loss is not None else None,
         "net_payoff_ratio": payoff_ratio,
+        "net_break_even_win_rate_percent": break_even,
         "net_profit_factor": profit_factor
     }
 wins = sum(x.get("outcome") == "WIN" for x in completed)
