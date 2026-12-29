@@ -3297,5 +3297,42 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCloudDataVault">
+ <h3>AI Cloud Data Vault & Recovery</h3>
+ <div class="grid" id="vaultMetrics"></div>
+ <p id="vaultStatus">Loading cloud vault…</p>
+ <div class="tablewrap"><table>
+ <thead><tr><th>Version</th><th>Created</th><th>Size</th></tr></thead>
+ <tbody id="vaultHistory"></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Snapshots preserve generated market intelligence. Restore is a manual repository operation, not an automatic rollback.</p>
+</section>
+<script>
+/* AI_CLOUD_DATA_VAULT */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/vault/index.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Vault history awaiting cloud scan");
+   const rows=await r.json();
+   const m=await fetch("./data/vault/manifest.json?ts="+Date.now(),{cache:"no-store"}).then(x=>x.json());
+   el("vaultMetrics").innerHTML=[
+    ["Stored versions",m.total_versions],
+    ["Retention limit",m.retention_limit],
+    ["Latest version",m.latest_version],
+    ["Snapshot size",Math.round(m.size_bytes/1024)+" KB"]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("vaultStatus").textContent="Latest snapshot: "+m.generated_at;
+   el("vaultHistory").innerHTML=rows.slice(0,20).map(x=>
+    `<tr><td>${esc(x.version)}</td><td>${esc(x.created_at)}</td><td>${esc(Math.round(x.size_bytes/1024))} KB</td></tr>`
+   ).join("");
+  }catch(e){el("vaultStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
