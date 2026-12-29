@@ -874,6 +874,14 @@ function analyse(symbol,ticker,candles){
   const last=closes.at(-1),r=rsi(closes);
   const trend=e9.at(-1)>e21.at(-1)?'BULL':'BEAR';
   const macd=macdLine.at(-1),sig=signalLine.at(-1);
+  const trueRanges=[];
+  for(let i=closes.length-14;i<closes.length;i++){
+    const high=Number(candles[i][2]),low=Number(candles[i][3]),prev=closes[i-1];
+    trueRanges.push(Math.max(high-low,Math.abs(high-prev),Math.abs(low-prev)));
+  }
+  const atr=trueRanges.reduce((a,b)=>a+b,0)/trueRanges.length;
+  const trendStrength=atr>0?Math.abs(e9.at(-1)-e21.at(-1))/atr:0;
+  const trendPass=trendStrength>=0.12;
   const volumeAvg=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
   const volumeOk=volumes.at(-1)>=volumeAvg;
   let bull=0,bear=0;
@@ -908,14 +916,14 @@ function analyse(symbol,ticker,candles){
   const consensusPass=Math.max(consensusCall,consensusPut)>=3;
   const score=Math.max(bull,bear);
   let baseSide='WAIT';
-  if(bull>=70&&bull>bear)baseSide='CALL';
-  if(bear>=70&&bear>bull)baseSide='PUT';
+  if(trendPass&&bull>=70&&bull>bear)baseSide='CALL';
+  if(trendPass&&bear>=70&&bear>bull)baseSide='PUT';
 
   const consensusBlocked=baseSide!=='WAIT'&&
     !(consensusPass&&((baseSide==='CALL'&&consensusCall>consensusPut)||
                       (baseSide==='PUT'&&consensusPut>consensusCall)));
   const side=consensusBlocked?'WAIT':baseSide;
-  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked};
+  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked,trendStrength,trendPass};
 }
 async function getJSON(url){
   const response=await fetch(url);
@@ -959,7 +967,7 @@ function renderMarkets(){
     const macdText=x.macd>0?'MACD is above its signal line (bullish confirmation).':x.macd<0?'MACD is below its signal line (bearish confirmation).':'MACD confirmation is neutral.';
     const volumeText=x.volumeOk?'Current volume is at or above its recent average.':'Current volume is below its recent average; no volume bonus.';
     const strategyVotes=x.consensusCall+'/'+x.consensusTotal+' CALL · '+x.consensusPut+'/'+x.consensusTotal+' PUT';
-    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.consensusBlocked?'Strategy consensus rejected the directional setup: fewer than 3 aligned confirmations or opposing votes.':x.side==='WAIT'?'WAIT: score or strategy consensus did not confirm a direction.':x.side+' selected: score threshold and at least 3 aligned strategy confirmations passed.';
+    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.consensusBlocked?'Strategy consensus rejected the directional setup: fewer than 3 aligned confirmations or opposing votes.':x.side==='WAIT'&&!x.trendPass&&x.score>=70?'WAIT: EMA separation is weak versus ATR; market may be sideways.':x.side==='WAIT'?'WAIT: score or strategy consensus did not confirm a direction.':x.side+' selected: score threshold and at least 3 aligned strategy confirmations passed.';
     return `<tr>
       <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
       <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
@@ -972,7 +980,7 @@ function renderMarkets(){
       <td>${x.side==='WAIT'?'—':`<button onclick="openTrade(${i})">DEMO ${x.side}</button>`}</td>
       <td><details class="atbp-signal-explain"><summary>Why ${x.side}?</summary>
         <div><b>Decision:</b> ${decisionText}</div>
-        <div><b>Trend:</b> ${trendText}</div>
+        <div><b>Trend:</b> ${trendText} EMA/ATR strength: ${x.trendStrength.toFixed(2)}x ${x.trendPass?'(trend filter passed)':'(weak trend: WAIT filter active)'}.</div>
         <div><b>RSI ${x.rsi.toFixed(1)}:</b> ${momentumText}</div>
         <div><b>MACD:</b> ${macdText}</div>
         <div><b>Volume:</b> ${volumeText}</div>
