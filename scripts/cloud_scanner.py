@@ -108,6 +108,9 @@ BASES = [
     "https://api1.binance.com/api/v3",
 ]
 
+TIMEFRAMES = ["5m", "15m", "1h", "4h"]
+LIMIT = 20
+
 def api(path):
     failures = []
     for base in BASES:
