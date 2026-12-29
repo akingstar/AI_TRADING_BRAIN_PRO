@@ -57,7 +57,8 @@ jobs:
           path: .
 
       - name: Build versioned market API
-        run: python scripts/build_market_api.py
+        run: python scripts/build_health_report.py
+          python scripts/build_market_api.py
 
       - name: Deploy website
         id: deployment

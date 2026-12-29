@@ -2771,5 +2771,40 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCloudHealthMonitor">
+ <div class="top"><h3>AI Cloud Scanner — Data Health</h3><b id="cloudHealthStatus">LOADING</b></div>
+ <div class="grid">
+  <div class="metric"><span>Assets in Cloud</span><b id="healthAssets">—</b></div>
+  <div class="metric"><span>History Records</span><b id="healthHistory">—</b></div>
+  <div class="metric"><span>Performance Records</span><b id="healthPerformance">—</b></div>
+  <div class="metric"><span>Last Health Report</span><b id="healthUpdated">—</b></div>
+ </div>
+ <div id="healthChecks" style="margin-top:12px">Loading cloud health report…</div>
+ <p style="font-size:12px;opacity:.7">This report checks generated data files. It does not validate signal profitability, exchange execution or continuous server availability.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_CLOUD_HEALTH */
+(async()=>{
+ const $=id=>document.getElementById(id);
+ try{
+  const r=await fetch("./data/health.json?ts="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw Error("Health report not published yet");
+  const d=await r.json(),m=d.metrics||{},checks=d.checks||{};
+  $("cloudHealthStatus").textContent=d.status||"UNKNOWN";
+  $("healthAssets").textContent=m.asset_count??"—";
+  $("healthHistory").textContent=m.history_records??"—";
+  $("healthPerformance").textContent=m.performance_records??"—";
+  $("healthUpdated").textContent=d.generated_at?new Date(d.generated_at).toLocaleString():"—";
+  $("healthChecks").innerHTML=Object.entries(checks).map(([k,v])=>
+   `<div style="display:flex;justify-content:space-between;padding:5px 0"><span>${k.replace(/_/g," ")}</span><b>${v?"PASS":"CHECK"}</b></div>`
+  ).join("")||"No checks reported.";
+ }catch(e){
+  $("cloudHealthStatus").textContent="UNAVAILABLE";
+  $("healthChecks").textContent=e.message;
+ }
+})();
+</script>
+
 </body>
 </html>
