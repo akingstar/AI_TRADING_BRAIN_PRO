@@ -857,6 +857,9 @@ function rsi(values,period=14){
   return 100-100/(1+(gains/period)/(losses/period));
 }
 function analyse(symbol,ticker,candles){
+  if(!Array.isArray(candles)||candles.length<31)return null;
+  candles=candles.slice(0,-1);
+  if(candles.length<30)return null;
   const closes=candles.map(x=>Number(x[4]));
   const volumes=candles.map(x=>Number(x[5]));
   const e9=ema(closes,9),e21=ema(closes,21);
