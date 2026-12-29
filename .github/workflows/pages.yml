@@ -44,6 +44,7 @@ jobs:
           python scripts/build_adaptive_intelligence.py
           python scripts/build_capital_intelligence.py
           python scripts/enforce_capital_limits.py
+          python scripts/build_signal_freshness.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py
 

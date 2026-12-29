@@ -3225,5 +3225,39 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiSignalFreshnessGuard">
+ <h3>AI Signal Freshness & Expiry Guard</h3>
+ <div class="grid" id="freshnessMetrics"></div>
+ <p id="freshnessMessage">Loading freshness status…</p>
+ <p style="font-size:12px;opacity:.7">Freshness is a data-quality check, not a prediction of market direction or trade safety.</p>
+</section>
+<script>
+/* AI_SIGNAL_FRESHNESS_GUARD */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),g=d.signal_freshness_guard;
+   if(!g)throw Error("Freshness report awaiting next cloud scan.");
+   const rows=Object.entries(g.components||{}).map(([k,v])=>[
+    k.replaceAll("_"," "),
+    v.status,
+    v.age_seconds==null?"Unknown":Math.floor(v.age_seconds/60)+" min"
+   ]);
+   el("freshnessMetrics").innerHTML=rows.map(x=>
+    `<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></div>`
+   ).join("");
+   el("freshnessMessage").textContent=
+    "Overall: "+g.overall_status+" · New signal gate: "+(g.new_signal_allowed?"OPEN":"BLOCKED")+" · "+g.message;
+  }catch(e){el("freshnessMessage").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
