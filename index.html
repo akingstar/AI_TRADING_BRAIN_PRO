@@ -1799,6 +1799,7 @@ scan();
 
 <section class="card" id="aiStrategyLab">
  <div class="top"><h3>AI Strategy Intelligence Lab</h3><span id="aslState">RULE ENGINE</span></div>
+ <p style="font-size:13px;opacity:.85;margin:8px 0 12px">Yeh lab technical indicators ko combine karke market ko rank karta hai. CALL = upward bias, PUT = downward bias, WAIT = conditions abhi clear nahi hain. Score signal quality ka rule-based estimate hai, guaranteed win probability nahi.</p>
  <div class="controls">
   <label>Strategy
    <select id="aslPreset">
@@ -1813,6 +1814,9 @@ scan();
   </label>
   <button onclick="aslRun()">Analyze Current Market</button>
  </div>
+ <div id="aslStrategyHelp" style="font-size:12px;padding:10px 12px;border:1px solid #34445c;border-radius:9px;margin:10px 0;line-height:1.6">
+ Balanced Confluence: trend, momentum, volume aur MACD ko balanced weight deta hai. Minimum score se neeche signal WAIT rahega.
+ </div>
  <div class="grid">
   <div class="metric"><span>Market Regime</span><b id="aslRegime">Waiting</b></div>
   <div class="metric"><span>Strong Signals</span><b id="aslStrong">0</b></div>
@@ -1820,7 +1824,8 @@ scan();
   <div class="metric"><span>Strategy</span><b id="aslName">Balanced</b></div>
  </div>
  <div id="aslSummary" style="margin:12px 0">Select a strategy and analyze the latest scanner results.</div>
- <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Signal</th><th>Score</th><th>Regime</th><th>Reason</th></tr></thead><tbody id="aslRows"><tr><td colspan="5">Waiting for analysis</td></tr></tbody></table></div>
+ <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Signal</th><th>Score</th><th>Trend</th><th>Momentum</th><th>Volume</th><th>MACD</th><th>Stability</th><th>Regime / Reason</th></tr></thead><tbody id="aslRows"><tr><td colspan="9">Waiting for analysis</td></tr></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Factor values show the rule engine's contribution (0–100), not measured market probabilities. Volume needs relative volume ≥ 1.1; missing confirmation receives a partial score. Stability currently checks whether a valid price is available.</p>
  <p style="font-size:12px;opacity:.7">Rule-based technical analysis, not a trained predictive model. Scores are not win probabilities. Demo/research only.</p>
 </section>
 <script>
@@ -1861,13 +1866,13 @@ scan();
    rv>=1.5?'HIGH ACTIVITY':'RANGE / UNKNOWN';
   return {symbol:r.symbol||r.asset||r.pair||'—',side,regime,score:Math.max(0,Math.min(100,score)),
    factors:{trend:trendOk?100:0,momentum:momentumOk?100:0,volume:volumeOk?100:35,macd:macdOk?100:40,stability},
-   reason:[trendOk?'trend':'trend weak',momentumOk?'momentum':'momentum weak',volumeOk?'volume confirmed':'volume unconfirmed'].join(' · ')};
+   reason:[trendOk?'Trend aligned':'Trend unclear',momentumOk?'Momentum active':'Momentum weak',volumeOk?'Volume confirmed':'Volume below 1.1x',macdOk?'MACD aligned':'MACD not confirmed'].join(' · ')};
  }
  function analyze(){
   const raw=marketRows();
   if(!raw.length){
    $('aslSummary').textContent='Scanner data is not exposed as a global array. Existing scanner remains unchanged; use the market dashboard first.';
-   $('aslRows').innerHTML='<tr><td colspan="5">No compatible scanner data found.</td></tr>';
+   $('aslRows').innerHTML='<tr><td colspan="9">No compatible scanner data found. Open the market dashboard first.</td></tr>';
    return;
   }
   const key=$('aslPreset').value,p=presets[key],threshold=Number($('aslThreshold').value);
@@ -1881,15 +1886,32 @@ scan();
   lastResults=results;
   const strong=results.filter(x=>x.side!=='WAIT');
   $('aslName').textContent=p.name;
+  const strategyDescriptions={
+   balanced:'Balanced Confluence: Trend 30%, Momentum 25%, Volume 20%, MACD 15%, Stability 10%. General-purpose balanced scoring.',
+   trend:'Trend Following: Trend 45%, Momentum 15%, Volume 10%, MACD 20%, Stability 10%. Gives more weight to directional alignment.',
+   momentum:'Momentum Breakout: Trend 20%, Momentum 35%, Volume 25%, MACD 15%, Stability 5%. Prioritizes active momentum and volume.',
+   conservative:'Conservative Confirmation: Trend 35%, Momentum 15%, Volume 20%, MACD 20%, Stability 10%. Requires broader indicator agreement.'
+  };
+  $('aslStrategyHelp').textContent=strategyDescriptions[key]+' Minimum score '+threshold+'/100: lower scores are shown as WAIT. Change settings and analyze again to compare.';
   $('aslStrong').textContent=strong.length;
   $('aslWatch').textContent=results.length-strong.length;
   $('aslRegime').textContent=results[0]?.regime||'Unknown';
   $('aslState').textContent='ANALYSIS COMPLETE';
   $('aslSummary').textContent=results.length+' assets analyzed. '+strong.length+' passed the selected technical score threshold of '+threshold+'.';
-  $('aslRows').innerHTML=results.slice(0,30).map(x=>`<tr><td>${safe(x.symbol)}</td><td>${safe(x.side)}</td><td>${x.score}/100</td><td>${safe(x.regime)}</td><td>${safe(x.reason)}</td></tr>`).join('');
+  $('aslRows').innerHTML=results.slice(0,30).map(x=>`<tr><td>${safe(x.symbol)}</td><td>${safe(x.side)}</td><td><b>${x.score}/100</b></td><td>${x.factors.trend}</td><td>${x.factors.momentum}</td><td>${x.factors.volume}</td><td>${x.factors.macd}</td><td>${x.factors.stability}</td><td>${safe(x.regime)} · ${safe(x.reason)}</td></tr>`).join('');
  }
  window.aslRun=analyze;
- $('aslPreset').addEventListener('change',()=>{$('aslName').textContent=presets[$('aslPreset').value].name;});
+ $('aslPreset').addEventListener('change',()=>{
+  const key=$('aslPreset').value;
+  $('aslName').textContent=presets[key].name;
+  const descriptions={
+   balanced:'Balanced Confluence: Trend 30%, Momentum 25%, Volume 20%, MACD 15%, Stability 10%. General-purpose balanced scoring.',
+   trend:'Trend Following: Trend 45%, Momentum 15%, Volume 10%, MACD 20%, Stability 10%. Gives more weight to directional alignment.',
+   momentum:'Momentum Breakout: Trend 20%, Momentum 35%, Volume 25%, MACD 15%, Stability 5%. Prioritizes active momentum and volume.',
+   conservative:'Conservative Confirmation: Trend 35%, Momentum 15%, Volume 20%, MACD 20%, Stability 10%. Requires broader indicator agreement.'
+  };
+  $('aslStrategyHelp').textContent=descriptions[key]+' Select Analyze Current Market to refresh the results.';
+ });
 })();
 </script>
 
