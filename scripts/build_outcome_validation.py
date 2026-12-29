@@ -100,7 +100,14 @@ for item in pending:
         item["last_error"] = str(exc)[:150]
 
 records = records[-MAX_RECORDS:]
-completed = [x for x in records if x.get("status") == "EVALUATED"]
+completed = sorted(
+    (x for x in records if x.get("status") == "EVALUATED"),
+    key=lambda x: (
+        int(x.get("signal_candle_time", 0)),
+        str(x.get("symbol", "")),
+        str(x.get("timeframe", ""))
+    )
+)
 
 for item in completed:
     gross = float(item.get("directional_return_percent", 0))
@@ -256,6 +263,8 @@ for label, days in (("30D", 30), ("90D", 90)):
 report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
     "method": "historical_close_to_close_directional_validation",
+    "metrics_order": "chronological_signal_candle_time",
+    "drawdown_method": "chronological_cumulative_net_return_drawdown_proxy_not_compounded_equity",
     "records_total": len(records),
     "pending": sum(x.get("status") == "PENDING" for x in records),
     "evaluated": len(completed),
