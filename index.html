@@ -3145,5 +3145,55 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiPortfolioGuardCloud">
+ <div class="top"><h3>AI Portfolio Correlation & Stress Guard</h3><b id="guardStatus">CONNECTING</b></div>
+ <div class="grid" id="guardMetrics"></div>
+ <h4>Stress Scenarios</h4>
+ <div class="tablewrap"><table>
+ <thead><tr><th>Market Shock</th><th>Estimated Portfolio Impact</th></tr></thead>
+ <tbody id="guardStress"></tbody></table></div>
+ <h4>High Correlation Pairs</h4>
+ <div id="guardPairs"></div>
+ <h4>Risk Warnings</h4>
+ <div id="guardWarnings"></div>
+ <p style="font-size:12px;opacity:.7">Correlation uses hourly historical returns. Stress tests are simplified instantaneous shocks, not forecasts or actual portfolio P&amp;L.</p>
+</section>
+<script>
+/* AI_PORTFOLIO_GUARD_CLOUD */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),g=d.portfolio_guard||{};
+   $("guardStatus").textContent="UPDATED";
+   $("guardMetrics").innerHTML=[
+    ["Assets processed",g.assets_processed??0],
+    ["Average absolute correlation",g.average_absolute_correlation??"—"],
+    ["High correlation pairs",(g.high_correlation_pairs||[]).length],
+    ["Exposure",String(g.configured_exposure_percent??0)+"%"]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   $("guardStress").innerHTML=Object.values(g.stress_scenarios||{}).map(x=>
+    `<tr><td>${esc(x.market_shock_percent)}%</td><td>${esc(x.estimated_portfolio_impact_percent)}%</td></tr>`
+   ).join("")||'<tr><td colspan="2">No scenarios available</td></tr>';
+   $("guardPairs").innerHTML=(g.high_correlation_pairs||[]).map(x=>
+    `<div style="padding:6px 0">${esc(x.asset_a)} ↔ ${esc(x.asset_b)}: <b>${esc(x.correlation)}</b></div>`
+   ).join("")||"No high-correlation pairs detected.";
+   $("guardWarnings").innerHTML=(g.warnings||[]).map(x=>
+    `<div style="padding:5px 0">⚠ ${esc(x)}</div>`
+   ).join("")||"No warnings.";
+  }catch(e){
+   $("guardStatus").textContent="UNAVAILABLE";
+   $("guardWarnings").textContent=e.message;
+  }
+ }
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
