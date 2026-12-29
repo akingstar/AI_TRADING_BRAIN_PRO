@@ -2597,5 +2597,104 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiTradingJournalPro">
+ <div class="top"><h3>AI Trading Journal & Behavioral Analytics</h3><b id="journalStatus">LOCAL JOURNAL</b></div>
+ <div class="grid">
+  <div class="metric"><span>Journal Entries</span><b id="journalCount">0</b></div>
+  <div class="metric"><span>Wins</span><b id="journalWins">0</b></div>
+  <div class="metric"><span>Losses</span><b id="journalLosses">0</b></div>
+  <div class="metric"><span>Win Rate</span><b id="journalWinRate">—</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <input id="journalSymbol" placeholder="BTCUSDT" maxlength="20">
+  <select id="journalSide"><option value="CALL">CALL / LONG</option><option value="PUT">PUT / SHORT</option></select>
+  <input id="journalEntry" type="number" min="0" step="any" placeholder="Entry price">
+  <input id="journalExit" type="number" min="0" step="any" placeholder="Exit price">
+  <input id="journalSize" type="number" min="0" step="any" placeholder="Position size">
+  <select id="journalResult"><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="DRAW">DRAW</option></select>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <select id="journalStrategy"><option>EMA + RSI</option><option>MACD</option><option>Multi-Timeframe</option><option>Breakout</option><option>Support / Resistance</option><option>Other</option></select>
+  <select id="journalEmotion"><option>Disciplined</option><option>Confident</option><option>Fearful</option><option>FOMO</option><option>Revenge Trading</option><option>Overconfident</option></select>
+  <select id="journalMistake"><option value="None">No mistake</option><option>Late entry</option><option>Early exit</option><option>Ignored stop-loss</option><option>Oversized position</option><option>Revenge trade</option><option>Ignored strategy</option></select>
+ </div>
+ <textarea id="journalNotes" rows="3" placeholder="Entry reasoning, exit reasoning, lesson learned…"></textarea>
+ <div class="controls" style="flex-wrap:wrap">
+  <button type="button" id="journalSave">Save Journal Entry</button>
+  <button type="button" id="journalExport" class="secondary">Export CSV</button>
+ </div>
+ <div id="journalInsights" style="margin:12px 0">Add completed paper trades to build your journal.</div>
+ <div class="tablewrap"><table><thead><tr><th>Date</th><th>Asset</th><th>Side</th><th>Result</th><th>Strategy</th><th>Emotion</th><th>Notes</th><th>Action</th></tr></thead><tbody id="journalRows"></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Manual journal entries only. Results are user-reported, not independently verified. No live orders or existing paper trades are changed.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_BEHAVIORAL_JOURNAL */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const KEY="atbp_trading_journal_v1";
+ const read=()=>{try{const x=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(x)?x:[]}catch{return []}};
+ let entries=read();
+ const save=()=>localStorage.setItem(KEY,JSON.stringify(entries));
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function render(){
+  const wins=entries.filter(x=>x.result==="WIN").length;
+  const losses=entries.filter(x=>x.result==="LOSS").length;
+  const draws=entries.filter(x=>x.result==="DRAW").length;
+  const decided=wins+losses;
+  $("journalCount").textContent=entries.length;
+  $("journalWins").textContent=wins;
+  $("journalLosses").textContent=losses;
+  $("journalWinRate").textContent=decided?(wins/decided*100).toFixed(1)+"%":"—";
+  const mistakes=entries.filter(x=>x.mistake!=="None");
+  const emotionCounts={};
+  entries.forEach(x=>emotionCounts[x.emotion]=(emotionCounts[x.emotion]||0)+1);
+  const topEmotion=Object.entries(emotionCounts).sort((a,b)=>b[1]-a[1])[0];
+  $("journalInsights").textContent=entries.length?
+   `${draws} draws · ${mistakes.length} entries with recorded mistakes · Most common emotional state: ${topEmotion?.[0]||"—"}. Review repeated mistakes before changing strategies.`:
+   "No entries yet.";
+  $("journalRows").innerHTML=entries.slice().reverse().slice(0,100).map(x=>
+   `<tr><td>${esc(new Date(x.time).toLocaleDateString())}</td><td>${esc(x.symbol)}</td><td>${esc(x.side)}</td><td>${esc(x.result)}</td><td>${esc(x.strategy)}</td><td>${esc(x.emotion)}</td><td>${esc(x.notes).slice(0,100)}</td><td><button type="button" data-del="${esc(x.id)}">Delete</button></td></tr>`
+  ).join("")||'<tr><td colspan="8">No journal entries.</td></tr>';
+ }
+ $("journalSave").addEventListener("click",()=>{
+  const symbol=$("journalSymbol").value.trim().toUpperCase();
+  const entry=Number($("journalEntry").value),exit=Number($("journalExit").value),size=Number($("journalSize").value);
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol)||!Number.isFinite(entry)||entry<=0||!Number.isFinite(exit)||exit<=0||!Number.isFinite(size)||size<=0){
+   $("journalStatus").textContent="INPUT REQUIRED";return;
+  }
+  if(entries.length>=5000){$("journalStatus").textContent="JOURNAL FULL";return;}
+  const side=$("journalSide").value;
+  const pnl=(exit-entry)/entry*(side==="CALL"?1:-1)*size;
+  entries.push({
+   id:Date.now()+"_"+Math.random().toString(36).slice(2),
+   time:new Date().toISOString(),symbol,side,entry,exit,size,
+   pnl,result:$("journalResult").value,
+   strategy:$("journalStrategy").value,
+   emotion:$("journalEmotion").value,
+   mistake:$("journalMistake").value,
+   notes:$("journalNotes").value.slice(0,2000)
+  });
+  save();render();
+  $("journalStatus").textContent="SAVED";
+  $("journalNotes").value="";
+ });
+ $("journalRows").addEventListener("click",e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;
+  if(!confirm("Delete this journal entry?"))return;
+  entries=entries.filter(x=>x.id!==b.dataset.del);save();render();
+ });
+ $("journalExport").addEventListener("click",()=>{
+  const cols=["time","symbol","side","entry","exit","size","pnl","result","strategy","emotion","mistake","notes"];
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const csv=[cols.join(","),...entries.map(x=>cols.map(k=>q(x[k])).join(","))].join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="AI_TRADING_JOURNAL.csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ render();
+})();
+</script>
+
 </body>
 </html>
