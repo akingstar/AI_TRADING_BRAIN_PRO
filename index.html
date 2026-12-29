@@ -215,6 +215,25 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>ATR Smart Risk Engine</h3>
+    <span class="pill">CLOUD CALCULATED</span>
+  </div>
+  <p class="small">ATR-based reference levels: stop = 1.5 × ATR, target = 2.5 × ATR. Not exchange orders or guaranteed exits.</p>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>PAIR</th><th>SIGNAL</th><th>ENTRY REFERENCE</th><th>STOP LOSS</th><th>TAKE PROFIT</th><th>ATR %</th><th>VOLATILITY</th><th>R:R</th></tr>
+      </thead>
+      <tbody id="riskRows">
+        <tr><td colspan="8">Waiting for cloud risk calculations.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" id="riskStatus">Waiting for cloud market data.</p>
+</section>
+
+<section class="card">
   <h3>Signal Engine</h3>
   <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
   <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
@@ -791,6 +810,23 @@ async function loadCloudSignals(){
 
     results=rows;
     renderMarkets();
+
+    const riskSignals = rows.filter(x => x.side === 'CALL' || x.side === 'PUT');
+    $('riskRows').innerHTML = riskSignals.slice(0, 20).map(x => `
+      <tr>
+        <td><b>${x.symbol}</b></td>
+        <td class="${x.side==='CALL'?'green':'red'}">${x.side}</td>
+        <td>${price(x.last)}</td>
+        <td class="red">${x.stop_loss == null ? '--' : price(x.stop_loss)}</td>
+        <td class="green">${x.take_profit == null ? '--' : price(x.take_profit)}</td>
+        <td>${x.atr_pct == null ? '--' : x.atr_pct+'%'}</td>
+        <td>${x.volatility || '--'}</td>
+        <td>${x.risk_reward == null ? '--' : '1:'+x.risk_reward}</td>
+      </tr>`).join('') || '<tr><td colspan="8">No active CALL/PUT signals.</td></tr>';
+
+    $('riskStatus').textContent =
+      'Risk levels calculated for '+riskSignals.length+' active cloud signals.';
+
     $('scanned').textContent=rows.length;
     $('bullish').textContent=rows.filter(x=>x.side==='CALL').length;
     $('bearish').textContent=rows.filter(x=>x.side==='PUT').length;

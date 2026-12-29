@@ -91,15 +91,51 @@ def analyse(symbol, ticker, candles):
     elif bear >= 70 and bear > bull:
         side = "PUT"
 
+    true_ranges = []
+    for i in range(1, len(candles)):
+        high = float(candles[i][2])
+        low = float(candles[i][3])
+        previous_close = float(candles[i - 1][4])
+        true_ranges.append(max(
+            high - low,
+            abs(high - previous_close),
+            abs(low - previous_close)
+        ))
+
+    atr = sum(true_ranges[-14:]) / max(1, len(true_ranges[-14:]))
+    last_price = closes[-1]
+    stop_loss = None
+    take_profit = None
+
+    if side == "CALL":
+        stop_loss = last_price - 1.5 * atr
+        take_profit = last_price + 2.5 * atr
+    elif side == "PUT":
+        stop_loss = last_price + 1.5 * atr
+        take_profit = last_price - 2.5 * atr
+
+    atr_pct = atr / last_price * 100 if last_price else 0
+    volatility = (
+        "HIGH" if atr_pct >= 2.0 else
+        "MEDIUM" if atr_pct >= 0.8 else
+        "LOW"
+    )
+
     return {
         "symbol": symbol,
-        "last": closes[-1],
+        "last": last_price,
         "change": float(ticker["priceChangePercent"]),
         "rsi": momentum,
         "trend": "BULL" if e9[-1] > e21[-1] else "BEAR",
         "macd": macd_diff - (signal[-1] if signal else 0),
         "score": score,
-        "side": side
+        "side": side,
+        "atr": round(atr, 10),
+        "atr_pct": round(atr_pct, 4),
+        "volatility": volatility,
+        "stop_loss": round(stop_loss, 10) if stop_loss is not None else None,
+        "take_profit": round(take_profit, 10) if take_profit is not None else None,
+        "risk_reward": round(2.5 / 1.5, 2) if side in ("CALL", "PUT") else None
     }
 
 def main():
