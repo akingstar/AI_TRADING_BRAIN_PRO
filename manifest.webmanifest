@@ -1,0 +1,14 @@
+{
+  "name":"AI Trading Brain PRO",
+  "short_name":"Trading Brain",
+  "description":"Market intelligence and paper trading dashboard",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "orientation":"any",
+  "background_color":"#101522",
+  "theme_color":"#101522",
+  "icons":[
+    {"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

@@ -22,6 +22,12 @@ th{color:var(--muted);font-weight:600}.tablewrap{overflow:auto}
 .small{font-size:12px;color:var(--muted)}.status{color:var(--green)}.warn{color:#ffca6a}
 button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);font-size:12px}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#101522">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trading Brain">
 </head>
 <body>
 <main>
@@ -1443,5 +1449,36 @@ scan();
 })();
 </script>
 
+<div id="atbpPwaInstall" style="position:fixed;right:14px;bottom:14px;z-index:9999;display:none">
+ <button id="atbpInstallBtn" class="secondary">Install App</button>
+</div>
+<script>
+/* AI_TRADING_BRAIN_PWA */
+(()=>{
+ let promptEvent=null;
+ const box=document.getElementById("atbpPwaInstall");
+ const btn=document.getElementById("atbpInstallBtn");
+ window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();
+  promptEvent=event;
+  if(box)box.style.display="block";
+ });
+ if(btn)btn.addEventListener("click",async()=>{
+  if(!promptEvent)return;
+  promptEvent.prompt();
+  await promptEvent.userChoice;
+  promptEvent=null;
+  if(box)box.style.display="none";
+ });
+ window.addEventListener("appinstalled",()=>{
+  if(box)box.style.display="none";
+ });
+ if("serviceWorker" in navigator && location.protocol==="https:"){
+  window.addEventListener("load",()=>{
+   navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});
+  });
+ }
+})();
+</script>
 </body>
 </html>
