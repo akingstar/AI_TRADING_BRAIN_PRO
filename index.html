@@ -37,28 +37,68 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 #atbpDeploymentRepair p{font-size:13px;opacity:.8}
 </style>
 <h2>🚀 AI TRADING BRAIN PRO — Intelligence Modules</h2>
-<p>Updated dashboard navigation · Learning · Strategy research · Risk management · Demo practice</p>
+<p>All-in-one module directory · Learning · Market intelligence · Strategy research · Risk management · Demo practice</p>
 <div class="atbp-links" id="atbpModuleLinks"></div>
 <p id="atbpModuleStatus">Loading available modules…</p>
 </section>
 <script id="atbpDeploymentNavigation">
 (()=>{
 const modules=[
-['Guided Dashboard','aiGuidedDashboardPro'],
-['Beginner Academy','aiBeginnerAcademyPro'],
-['Interactive Decision Coach','aiDecisionCoachPro'],
-['Trade Plan Builder','aiTradePlanBuilderPro'],
-['Opportunity Scanner','aiOpportunityScanner'],
+['Market Scanner','markets'],
+['Paper Performance Analytics','paperAnalytics'],
+['Strategy Intelligence Lab','aiStrategyLab'],
+['Cloud API Status','cloudApiStatus'],
+['Signal Alert Center','aiAlertCenter'],
+['Walk-Forward Research','walkForwardLab'],
+['Portfolio Intelligence','portfolioIntelligence'],
+['Market Regime & Volatility','marketRegimeEngine'],
+['Paper Order Manager','paperOrderManager'],
+['Multi-Timeframe Intelligence','mtfIntelligencePro'],
+['Trading Data Vault','aiDataVault'],
+['Smart Watchlist & Alerts','aiSmartWatchlist'],
+['Portfolio Correlation Lab','aiCorrelationLab'],
+['Portfolio Stress Test','aiPortfolioStressLab'],
+['Trading Journal','aiTradingJournalPro'],
+['Unified Command Center','aiUnifiedCommandCenter'],
+['Cloud Health Monitor','aiCloudHealthMonitor'],
+['Cloud Signal Feed','aiCloudSignalFeed'],
+['Live MTF Matrix','aiLiveMTFMatrix'],
+['MTF Confluence Board','aiMtfConfluenceBoard'],
+['Signal Quality Board','aiSignalQualityBoard'],
+['Historical Outcome Validation','aiOutcomeValidation'],
+['Adaptive Strategy Intelligence','aiAdaptiveIntelligence'],
+['Capital Allocation Intelligence','aiCapitalIntelligence'],
+['Portfolio Guard','aiPortfolioGuardCloud'],
+['Capital Risk Limits','aiCapitalRiskLimits'],
+['Signal Freshness Monitor','aiSignalFreshnessGuard'],
+['Release Integrity Monitor','aiReleaseIntegrityBoard'],
+['Cloud Data Vault','aiCloudDataVault'],
+['Cloud Reliability Monitor','aiCloudReliabilityBoard'],
+['Production Release Manifest','aiProductionReleaseManifest'],
+['Market Change Intelligence','aiMarketChangeIntelligence'],
+['Exchange Consensus','aiExchangeConsensus'],
+['Liquidity Intelligence','aiLiquidityIntelligence'],
+['Whale Activity Intelligence','aiWhaleIntelligence'],
+['Market Anomaly Detection','aiMarketAnomalyEngine'],
+['Derivatives Intelligence','aiDerivativesIntelligence'],
+['Liquidation Risk Monitor','aiLiquidationRisk'],
+['Smart Money Intelligence','aiSmartMoneyIntelligence'],
+['Single Coin Chart','singleCoinChart'],
 ['MTF Trade Setup','aiMtfTradeSetup'],
-['Signal Calibration','aiSignalCalibration'],
+['AI Opportunity Scanner','aiOpportunityScanner'],
 ['Portfolio Risk PRO','aiPortfolioRiskPro'],
-['Walk-Forward Backtest','aiWalkForwardPro'],
-['Strategy Optimizer','aiStrategyOptimizerPro'],
-['Monte Carlo Risk Lab','aiMonteCarloRiskLab'],
-['Outcome Validator','aiObjectiveOutcomeValidator'],
+['Walk-Forward Backtest PRO','aiWalkForwardPro'],
+['Strategy Optimizer PRO','aiStrategyOptimizerPro'],
+['Signal Calibration','aiSignalCalibration'],
+['Unified Command Center PRO','aiUnifiedCommandCenterPro'],
 ['Signal Lifecycle','aiSignalLifecyclePro'],
-['Unified Command Center','aiUnifiedCommandCenterPro']
-];
+['Objective Outcome Validator','aiObjectiveOutcomeValidator'],
+['Monte Carlo Risk Lab','aiMonteCarloRiskLab'],
+['Beginner Academy','aiBeginnerAcademyPro'],
+['Guided Dashboard','aiGuidedDashboardPro'],
+['Interactive Decision Coach','aiDecisionCoachPro'],
+['Trade Plan Builder','aiTradePlanBuilderPro']
+];;
 const links=document.getElementById('atbpModuleLinks');
 let available=0;
 modules.forEach(([name,id])=>{
