@@ -239,6 +239,19 @@ by_asset_timeframe_direction = {
     }
     for key, rows in edge_groups.items()
 }
+now_ms = int(time.time() * 1000)
+recent_windows = {}
+for label, days in (("30D", 30), ("90D", 90)):
+    cutoff = now_ms - days * 24 * 60 * 60 * 1000
+    recent = [
+        row for row in completed
+        if int(row.get("signal_candle_time", 0)) >= cutoff
+    ]
+    recent_windows[label] = {
+        **summarize(recent),
+        "window_days": days,
+        "sample_status": "SUPPORTED_SAMPLE" if len(recent) >= 30 else "LIMITED_SAMPLE"
+    }
 
 report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -262,6 +275,7 @@ report = {
     "by_asset_timeframe": by_asset_timeframe,
     "by_direction": by_direction,
     "by_asset_timeframe_direction": by_asset_timeframe_direction,
+    "recent_windows": recent_windows,
     "records": records
 }
 save(HISTORY, report)

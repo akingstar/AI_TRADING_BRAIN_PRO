@@ -3972,6 +3972,11 @@ scan();
   <thead><tr><th>Asset | TF | Direction</th><th>Evaluated</th><th>Net accuracy</th><th>Net expectancy</th><th>Net PF</th><th>Max drawdown</th><th>Evidence</th></tr></thead>
   <tbody id="outcomeEdgeMatrix"></tbody>
  </table></div>
+ <h4>Recent Rolling Performance</h4>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Window</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th><th>Max drawdown</th><th>Evidence</th></tr></thead>
+  <tbody id="outcomeRecentWindows"></tbody>
+ </table></div>
  <h4>Quality Grade Results</h4>
  <div class="tablewrap"><table>
   <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
@@ -4004,6 +4009,7 @@ scan();
    $("outcomeDirections").innerHTML=render(d.by_direction);
    const edgeRows=Object.entries(d.by_asset_timeframe_direction||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,60);
    $("outcomeEdgeMatrix").innerHTML=edgeRows.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td><td>${v.net_profit_factor==null?"—":Number(v.net_profit_factor).toFixed(3)}</td><td>${pct(v.net_max_drawdown_percent)}</td><td>${esc(v.evidence_status)}</td></tr>`).join("")||'<tr><td colspan="7">No evaluated edge groups yet.</td></tr>';
+   $("outcomeRecentWindows").innerHTML=Object.entries(d.recent_windows||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td><td>${v.net_profit_factor==null?"—":Number(v.net_profit_factor).toFixed(3)}</td><td>${pct(v.net_max_drawdown_percent)}</td><td>${esc(v.sample_status)}</td></tr>`).join("")||'<tr><td colspan="9">Recent performance data unavailable.</td></tr>';
    const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
    const assetRows=obj=>ranked(obj).map(([k,v])=>
     `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
