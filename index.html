@@ -1486,7 +1486,7 @@ function adaptiveProfile(symbol,tf,side){
 function applyAdaptiveLearning(row,tf){
   if(row.side!=='CALL'&&row.side!=='PUT')return row;
   const p=adaptiveProfile(row.symbol,tf,row.side);
-  if(p.samples>=20&&p.rate<40)return {...row,rawSide:row.side,side:'WAIT',aiLearningBlocked:true,aiLearningSamples:p.samples,aiLearningRate:p.rate};
+  if(p.samples>=10&&p.rate<40)return {...row,rawSide:row.side,side:'WAIT',aiLearningBlocked:true,aiLearningSamples:p.samples,aiLearningRate:p.rate};
   return {...row,rawSide:row.side};
 }
 
@@ -1517,7 +1517,7 @@ function renderAiLearningDashboard(){
     }
   }
 
-  const mature=[...profiles.values()].filter(x=>x.wins+x.losses>=20);
+  const mature=[...profiles.values()].filter(x=>x.wins+x.losses>=10);
   const weak=mature.filter(x=>x.wins/(x.wins+x.losses)<40);
   el('aiOverallWinRate').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';
   el('aiVerifiedCount').textContent=done.length;
