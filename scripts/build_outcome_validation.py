@@ -10,6 +10,7 @@ MARKET = DATA / "market.json"
 HISTORY = DATA / "outcome_history.json"
 HORIZONS = {"5m": 3, "15m": 3, "1h": 3, "4h": 2}
 MAX_RECORDS = 5000
+ROUND_TRIP_COST_PERCENT = 0.20
 
 def load(path, default):
     try:
@@ -100,11 +101,33 @@ for item in pending:
 
 records = records[-MAX_RECORDS:]
 completed = [x for x in records if x.get("status") == "EVALUATED"]
+
+for item in completed:
+    gross = float(item.get("directional_return_percent", 0))
+    net = gross - ROUND_TRIP_COST_PERCENT
+    item["estimated_cost_percent"] = ROUND_TRIP_COST_PERCENT
+    item["net_return_percent"] = round(net, 5)
+    item["net_outcome"] = "WIN" if net > 0 else "LOSS" if net < 0 else "DRAW"
+
+def net_summary(rows):
+    wins = sum(x.get("net_outcome") == "WIN" for x in rows)
+    losses = sum(x.get("net_outcome") == "LOSS" for x in rows)
+    draws = sum(x.get("net_outcome") == "DRAW" for x in rows)
+    decided = wins + losses
+    values = [float(x.get("net_return_percent", 0)) for x in rows]
+    return {
+        "net_wins": wins,
+        "net_losses": losses,
+        "net_draws": draws,
+        "net_accuracy_percent": round(wins / decided * 100, 2) if decided else None,
+        "average_net_return_percent": round(sum(values) / len(values), 5) if values else None
+    }
 wins = sum(x.get("outcome") == "WIN" for x in completed)
 losses = sum(x.get("outcome") == "LOSS" for x in completed)
 draws = sum(x.get("outcome") == "DRAW" for x in completed)
 decided = wins + losses
 accuracy = round(wins / decided * 100, 2) if decided else None
+overall_net = net_summary(completed)
 
 by_tf = {}
 by_grade = {}
@@ -124,7 +147,8 @@ for group_key, target in (
             "wins": w,
             "losses": l,
             "draws": len(rows) - n,
-            "accuracy_percent": round(w / n * 100, 2) if n else None
+            "accuracy_percent": round(w / n * 100, 2) if n else None,
+            **net_summary(rows)
         }
 
 def summarize(rows):
@@ -137,7 +161,8 @@ def summarize(rows):
         "wins": wins,
         "losses": losses,
         "draws": draws,
-        "accuracy_percent": round(wins / decided * 100, 2) if decided else None
+        "accuracy_percent": round(wins / decided * 100, 2) if decided else None,
+        **net_summary(rows)
     }
 
 asset_groups = {}
@@ -163,8 +188,10 @@ report = {
         "wins": wins,
         "losses": losses,
         "draws": draws,
-        "accuracy_percent": accuracy
+        "accuracy_percent": accuracy,
+        **overall_net
     },
+    "estimated_round_trip_cost_percent": ROUND_TRIP_COST_PERCENT,
     "by_timeframe": by_tf,
     "by_grade": by_grade,
     "by_asset": by_asset,
