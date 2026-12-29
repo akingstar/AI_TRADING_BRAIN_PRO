@@ -109,11 +109,25 @@ for item in completed:
     item["net_return_percent"] = round(net, 5)
     item["net_outcome"] = "WIN" if net > 0 else "LOSS" if net < 0 else "DRAW"
 
+def wilson_interval(wins, total):
+    if total <= 0:
+        return None, None
+    z = 1.96
+    rate = wins / total
+    denominator = 1 + z * z / total
+    center = rate + z * z / (2 * total)
+    margin = z * ((rate * (1 - rate) / total + z * z / (4 * total * total)) ** 0.5)
+    return (
+        round(max(0, (center - margin) / denominator) * 100, 2),
+        round(min(1, (center + margin) / denominator) * 100, 2)
+    )
+
 def net_summary(rows):
     wins = sum(x.get("net_outcome") == "WIN" for x in rows)
     losses = sum(x.get("net_outcome") == "LOSS" for x in rows)
     draws = sum(x.get("net_outcome") == "DRAW" for x in rows)
     decided = wins + losses
+    confidence_low, confidence_high = wilson_interval(wins, decided)
     values = [float(x.get("net_return_percent", 0)) for x in rows]
     positive_total = sum(x for x in values if x > 0)
     negative_total = abs(sum(x for x in values if x < 0))
@@ -142,6 +156,8 @@ def net_summary(rows):
         "net_losses": losses,
         "net_draws": draws,
         "net_accuracy_percent": round(wins / decided * 100, 2) if decided else None,
+        "net_accuracy_95ci_low": confidence_low,
+        "net_accuracy_95ci_high": confidence_high,
         "average_net_return_percent": round(sum(values) / len(values), 5) if values else None,
         "average_net_win_percent": round(average_win, 5) if average_win is not None else None,
         "average_net_loss_percent": round(average_loss, 5) if average_loss is not None else None,
