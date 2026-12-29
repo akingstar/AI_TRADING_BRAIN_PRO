@@ -50,7 +50,12 @@ else:
 if isinstance(market, dict) and market:
     record("market_generated_at", bool(market.get("generated_at")))
     record("market_timeframes", isinstance(market.get("timeframes"), dict))
-    record("market_confluence", isinstance(market.get("confluence"), dict))
+    confluence = market.get("ai_confluence", market.get("confluence"))
+    record(
+        "market_confluence",
+        isinstance(confluence, dict) and isinstance(confluence.get("results"), dict),
+        "Expected ai_confluence.results object"
+    )
 
     for name in (
         "market_intelligence", "ai_confluence", "signal_quality",
