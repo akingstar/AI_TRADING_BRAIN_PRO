@@ -323,6 +323,13 @@ for label, days in (("30D", 30), ("90D", 90)):
         "window_days": days,
         "selection_method": "non_overlapping_per_asset_timeframe",
         "future_timestamp_records_excluded": future_excluded,
+        "all_time_independent_net_accuracy_percent": independent_summary.get("net_accuracy_percent"),
+        "accuracy_delta_vs_all_time_pp": (
+            round(float(summarize(recent).get("net_accuracy_percent")) - float(independent_summary.get("net_accuracy_percent")), 2)
+            if summarize(recent).get("net_accuracy_percent") is not None
+            and independent_summary.get("net_accuracy_percent") is not None
+            else None
+        ),
         "by_direction": {
             direction: {
                 **summarize(rows),
