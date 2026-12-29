@@ -123,6 +123,15 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
     <div class="card"><div class="muted">Profit factor</div><div class="metric" id="btPf">--</div></div>
     <div class="card"><div class="muted">Test candles</div><div class="metric" id="btCandles">--</div></div>
   </div>
+  <div class="grid">
+    <div class="card"><div class="muted">Expectancy / Trade</div><div class="metric" id="btExpectancy">--</div></div>
+    <div class="card"><div class="muted">Average Win</div><div class="metric green" id="btAvgWin">--</div></div>
+    <div class="card"><div class="muted">Average Loss</div><div class="metric red" id="btAvgLoss">--</div></div>
+    <div class="card"><div class="muted">Max Losing Streak</div><div class="metric" id="btStreak">--</div></div>
+  </div>
+  <h3>Equity Curve</h3>
+  <canvas id="equityChart" height="180" style="width:100%;display:block;background:#0b1422;border-radius:10px"></canvas>
+  <p class="small">Simulated account equity after each closed trade. This is historical simulation, not a live account balance.</p>
   <div class="tablewrap">
     <table>
       <thead><tr><th>TRADE</th><th>DIRECTION</th><th>ENTRY</th><th>EXIT</th><th>NET P/L</th><th>RESULT</th></tr></thead>
@@ -307,6 +316,8 @@ async function runBacktest(){
 
     let equity=1000,peak=1000,maxDD=0,position=null;
     let wins=0,grossProfit=0,grossLoss=0;
+    let losingStreak=0,maxLosingStreak=0;
+    const equityCurve=[1000];
     const trades=[];
     const feeRate=0.001;
 
@@ -317,7 +328,9 @@ async function runBacktest(){
       const fees=position.size*feeRate+Math.max(0,position.size+gross)*feeRate;
       const net=gross-fees;
       equity+=net;
-      if(net>0){wins++;grossProfit+=net}else{grossLoss+=Math.abs(net)}
+      if(net>0){wins++;grossProfit+=net;losingStreak=0}
+      else{grossLoss+=Math.abs(net);losingStreak++;maxLosingStreak=Math.max(maxLosingStreak,losingStreak)}
+      equityCurve.push(equity);
       trades.push({
         symbol,side:position.side,entry:position.entry,exit:exitPrice,
         size:position.size,pnl:net,reason,
@@ -373,6 +386,17 @@ async function runBacktest(){
     const net=equity-1000;
     const winRate=trades.length?wins/trades.length*100:0;
     const pf=grossLoss===0?(grossProfit>0?'∞':'0'):(grossProfit/grossLoss).toFixed(2);
+    const avgWin=wins?grossProfit/wins:0;
+    const losses=trades.length-wins;
+    const avgLoss=losses?grossLoss/losses:0;
+    const expectancy=trades.length?net/trades.length:0;
+
+    $('btExpectancy').textContent=money(expectancy);
+    $('btExpectancy').className='metric '+(expectancy>=0?'green':'red');
+    $('btAvgWin').textContent=money(avgWin);
+    $('btAvgLoss').textContent=money(avgLoss);
+    $('btStreak').textContent=maxLosingStreak;
+    drawEquityCurve(equityCurve);
 
     lastBacktestTrades=trades;
     lastBacktestMeta={symbol,tf,strategy,stopPct,targetPct,starting:1000,ending:equity};
@@ -403,6 +427,57 @@ async function runBacktest(){
   }finally{
     btn.disabled=false;
   }
+}
+
+
+function drawEquityCurve(values){
+  const canvas=$('equityChart');
+  if(!canvas||!values.length)return;
+  const width=Math.max(300,canvas.clientWidth);
+  const height=180;
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=width*dpr;
+  canvas.height=height*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,width,height);
+
+  const pad={left:48,right:14,top:14,bottom:24};
+  const min=Math.min(...values);
+  const max=Math.max(...values);
+  const range=Math.max(1,max-min);
+  const low=min-range*.12;
+  const high=max+range*.12;
+  const x=i=>pad.left+(i/(Math.max(1,values.length-1)))*(width-pad.left-pad.right);
+  const y=v=>pad.top+(high-v)/(high-low)*(height-pad.top-pad.bottom);
+
+  ctx.strokeStyle='#26364d';
+  ctx.lineWidth=1;
+  for(let i=0;i<4;i++){
+    const yy=pad.top+i*(height-pad.top-pad.bottom)/3;
+    ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
+  }
+
+  ctx.fillStyle='#91a3bc';
+  ctx.font='10px system-ui';
+  ctx.fillText('$'+Math.round(high),5,pad.top+4);
+  ctx.fillText('$'+Math.round(low),5,height-pad.bottom);
+
+  ctx.beginPath();
+  values.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+  ctx.lineWidth=2.5;
+  ctx.strokeStyle=values.at(-1)>=values[0]?'#20d99a':'#ff647c';
+  ctx.stroke();
+
+  ctx.lineTo(x(values.length-1),height-pad.bottom);
+  ctx.lineTo(x(0),height-pad.bottom);
+  ctx.closePath();
+  ctx.globalAlpha=.12;
+  ctx.fillStyle=values.at(-1)>=values[0]?'#20d99a':'#ff647c';
+  ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#edf4ff';
+  ctx.fillText('Trades: '+(values.length-1),pad.left,height-6);
 }
 
 function exportBacktest(){
