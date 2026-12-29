@@ -299,12 +299,16 @@ now_ms = int(time.time() * 1000)
 recent_windows = {}
 for label, days in (("30D", 30), ("90D", 90)):
     cutoff = now_ms - days * 24 * 60 * 60 * 1000
-    recent = [
+    valid_history = [
         row for row in independent_records
-        if cutoff <= int(row.get("signal_candle_time", 0)) <= now_ms
+        if 0 < int(row.get("signal_candle_time", 0)) <= now_ms
+    ]
+    recent = [
+        row for row in valid_history
+        if cutoff <= int(row.get("signal_candle_time", 0))
     ]
     prior = [
-        row for row in independent_records
+        row for row in valid_history
         if int(row.get("signal_candle_time", 0)) < cutoff
     ]
     future_excluded = sum(
@@ -357,8 +361,8 @@ for label, days in (("30D", 30), ("90D", 90)):
             **current,
             "prior_period_net_accuracy_percent": baseline_accuracy,
             "prior_period_evaluated": baseline.get("evaluated", 0),
-            "recent_sample_coverage_percent": round(100 * len(rows) / max(1, len(independent_records)), 2),
-            "prior_sample_coverage_percent": round(100 * len(baseline_rows) / max(1, len(independent_records)), 2),
+            "recent_sample_coverage_percent": round(100 * len(rows) / max(1, len(valid_history)), 2),
+            "prior_sample_coverage_percent": round(100 * len(baseline_rows) / max(1, len(valid_history)), 2),
             "accuracy_delta_vs_prior_period_pp": delta,
             "comparison_status": comparison_status(
                 current_accuracy, baseline_accuracy,
@@ -382,8 +386,8 @@ for label, days in (("30D", 30), ("90D", 90)):
         "future_timestamp_records_excluded": future_excluded,
         "prior_period_net_accuracy_percent": baseline_accuracy,
         "prior_period_evaluated": prior_summary.get("evaluated", 0),
-        "recent_sample_coverage_percent": round(100 * len(recent) / max(1, len(independent_records)), 2),
-        "prior_sample_coverage_percent": round(100 * len(prior) / max(1, len(independent_records)), 2),
+        "recent_sample_coverage_percent": round(100 * len(recent) / max(1, len(valid_history)), 2),
+        "prior_sample_coverage_percent": round(100 * len(prior) / max(1, len(valid_history)), 2),
         "accuracy_delta_vs_prior_period_pp": delta,
         "comparison_status": comparison_status(
             current_accuracy, baseline_accuracy,
