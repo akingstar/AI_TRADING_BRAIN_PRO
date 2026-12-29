@@ -1926,5 +1926,108 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="paperOrderManager">
+ <div class="top"><h3>AI Paper Order Management</h3><b id="pomState">DEMO ONLY</b></div>
+ <div class="controls">
+  <label>Symbol<input id="pomSymbol" placeholder="BTCUSDT" maxlength="24"></label>
+  <label>Side<select id="pomSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+  <label>Order type<select id="pomType"><option value="MARKET">MARKET</option><option value="LIMIT">LIMIT</option></select></label>
+  <label>Quantity<input id="pomQty" type="number" min="0.000001" step="any" value="0.001"></label>
+  <label>Limit price<input id="pomLimit" type="number" min="0" step="any" placeholder="Required for limit"></label>
+  <label>Stop loss<input id="pomSL" type="number" min="0" step="any" placeholder="Optional"></label>
+  <label>Take profit<input id="pomTP" type="number" min="0" step="any" placeholder="Optional"></label>
+  <button id="pomSubmit">Submit Paper Order</button>
+ </div>
+ <div class="grid">
+  <div class="metric"><span>Pending Orders</span><b id="pomPending">0</b></div>
+  <div class="metric"><span>Filled Orders</span><b id="pomFilled">0</b></div>
+  <div class="metric"><span>Cancelled</span><b id="pomCancelled">0</b></div>
+  <div class="metric"><span>Rejected</span><b id="pomRejected">0</b></div>
+ </div>
+ <h4>Order History</h4>
+ <div class="tablewrap"><table><thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Type</th><th>Qty</th><th>Price</th><th>Status</th><th>Action</th></tr></thead><tbody id="pomRows"><tr><td colspan="8">No orders yet</td></tr></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Simulated orders only. Market fills use the latest locally available price. Limit orders fill only when a later observed price crosses the limit.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_PAPER_ORDER_MANAGER */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const KEY="atbp_paper_orders_v1";
+ let orders=[];
+ try{orders=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(orders))orders=[];}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(orders.slice(-500)));}catch(e){}};
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const price=v=>Number(v).toLocaleString(undefined,{maximumFractionDigits:8});
+ function marketPrice(symbol){
+  const arrays=[window.markets,window.marketData,window.scannerResults,window.scanResults];
+  for(const arr of arrays){
+   if(!Array.isArray(arr))continue;
+   const row=arr.find(x=>String(x.symbol||x.asset||x.pair||"").toUpperCase()===symbol);
+   if(row){
+    const p=Number(row.price||row.close||row.lastPrice);
+    if(p>0)return p;
+   }
+  }
+  return 0;
+ }
+ function render(){
+  const count=status=>orders.filter(x=>x.status===status).length;
+  $("pomPending").textContent=count("PENDING");
+  $("pomFilled").textContent=count("FILLED");
+  $("pomCancelled").textContent=count("CANCELLED");
+  $("pomRejected").textContent=count("REJECTED");
+  $("pomRows").innerHTML=orders.slice().reverse().slice(0,100).map(o=>{
+   const action=o.status==="PENDING"?`<button class="secondary" data-cancel="${esc(o.id)}">Cancel</button>`:"—";
+   return `<tr><td>${new Date(o.time).toLocaleTimeString()}</td><td>${esc(o.symbol)}</td><td>${o.side}</td><td>${o.type}</td><td>${price(o.qty)}</td><td>${o.fillPrice?price(o.fillPrice):price(o.limitPrice||0)}</td><td>${o.status}</td><td>${action}</td></tr>`;
+  }).join("")||'<tr><td colspan="8">No orders yet</td></tr>';
+ }
+ function submit(){
+  const symbol=$("pomSymbol").value.trim().toUpperCase();
+  const side=$("pomSide").value,type=$("pomType").value;
+  const qty=Number($("pomQty").value),limit=Number($("pomLimit").value);
+  const sl=Number($("pomSL").value),tp=Number($("pomTP").value);
+  const market=marketPrice(symbol);
+  let status="PENDING",reason="";
+  if(!/^[A-Z0-9_-]{2,24}$/.test(symbol))reason="Invalid symbol";
+  else if(!Number.isFinite(qty)||qty<=0)reason="Invalid quantity";
+  else if(type==="LIMIT"&&(!Number.isFinite(limit)||limit<=0))reason="Limit price required";
+  else if(sl>0&&tp>0&&(side==="BUY"?sl>=tp:sl<=tp))reason="Stop loss / take profit levels are inconsistent";
+  else if(type==="MARKET"&&market>0)status="FILLED";
+  else if(type==="MARKET")reason="No current market price available";
+  const order={
+   id:"P"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+   time:Date.now(),symbol,side,type,qty,limitPrice:limit||0,
+   stopLoss:sl||0,takeProfit:tp||0,status,
+   fillPrice:status==="FILLED"?market:0,
+   reason:reason||""
+  };
+  if(reason)order.status="REJECTED";
+  orders.push(order);save();render();
+  $("pomState").textContent=order.status+(reason?": "+reason:"");
+ }
+ $("pomSubmit").addEventListener("click",submit);
+ $("pomRows").addEventListener("click",e=>{
+  const id=e.target&&e.target.dataset&&e.target.dataset.cancel;
+  if(!id)return;
+  const o=orders.find(x=>x.id===id&&x.status==="PENDING");
+  if(o){o.status="CANCELLED";save();render();}
+ });
+ function processLimits(){
+  for(const o of orders){
+   if(o.status!=="PENDING"||o.type!=="LIMIT")continue;
+   const p=marketPrice(o.symbol);
+   if(p<=0)continue;
+   if((o.side==="BUY"&&p<=o.limitPrice)||(o.side==="SELL"&&p>=o.limitPrice)){
+    o.status="FILLED";o.fillPrice=p;o.filledAt=Date.now();
+   }
+  }
+  save();render();
+ }
+ setInterval(processLimits,5000);
+ render();
+})();
+</script>
+
 </body>
 </html>
