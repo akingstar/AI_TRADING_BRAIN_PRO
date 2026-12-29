@@ -881,7 +881,7 @@ function detectRepeatPattern(candles,side){
   const cd=Math.sqrt(current.reduce((a,x)=>a+(x-cm)**2,0));
   if(cd<1e-9)return {label:'FLAT FORMATION',samples:0,wins:0,rate:0,similarity:0};
   const matches=[];
-  for(let j=8;j+8<n-1;j+=3){
+  for(let j=8;j+8<n-6;j+=3){
     const seq=[];
     for(let k=j;k<j+5;k++){
       if(!closes[k]||!closes[k+1])break;
@@ -905,7 +905,7 @@ function detectRepeatPattern(candles,side){
   const rate=selected.length?wins/selected.length*100:0;
   const similarity=selected.length?mean(selected.map(x=>x.corr))*100:0;
   return {
-    label:selected.length>=5?(rate>=60?'REPEATED · POSITIVE EDGE':rate<45?'REPEATED · NEGATIVE EDGE':'REPEATED · MIXED RESULTS'):'NO RELIABLE REPEAT',
+    label:selected.length>=8?(rate>=65?'REPEATED · POSITIVE EDGE':rate<45?'REPEATED · NEGATIVE EDGE':'REPEATED · MIXED RESULTS'):'NO RELIABLE REPEAT',
     samples:selected.length,wins,rate,similarity
   };
 }
@@ -1041,7 +1041,7 @@ function renderMarkets(){
         <div><b>Volume:</b> ${volumeText}</div>
         <div><b>Strategy consensus:</b> ${strategyVotes}. Winning filter requires at least 4 aligned confirmations.</div>
         <div><b>Repeat chart pattern:</b> ${x.patternLabel} · ${x.patternSamples} similar historical formations · ${x.patternRate.toFixed(1)}% directional outcomes · ${x.patternSimilarity.toFixed(1)}% average similarity.</div>
-        <div><b>Historical evidence:</b> ${x.profileSamples||0} verified asset/timeframe/direction outcomes · ${(x.profileRate||0).toFixed(1)}% wins. At least 10 samples or 5 similar chart formations are needed to qualify.</div>
+        <div><b>Historical evidence:</b> ${x.profileSamples||0} verified asset/timeframe/direction outcomes · ${(x.profileRate||0).toFixed(1)}% wins. At least 10 verified journal outcomes or 8 similar historical formations with 65% directional hit rate are needed to qualify.</div>
         ${x.qualityBlocked?`<div class="atbp-quality-reject"><b>WAIT FILTER:</b> ${x.qualityReason}</div>`:''}
         <div><b>Score:</b> ${x.score}/100 technical-rule score, not a win probability.</div>
         ${x.aiLearningBlocked?`<div><b>Learning:</b> ${x.aiLearningSamples} verified outcomes · ${x.aiLearningRate.toFixed(1)}% historical wins · WAIT filter active.</div>`:''}
@@ -1568,7 +1568,7 @@ function applyEvidenceGate(row,tf){
   const patternSamples=Number(row.patternSamples)||0;
   const patternRate=Number(row.patternRate)||0;
   const profileQualified=profile.samples>=10&&profile.rate>=55;
-  const patternQualified=patternSamples>=5&&patternRate>=60;
+  const patternQualified=patternSamples>=8&&patternRate>=65;
   const reasons=[];
   if(Number(row.score)<85)reasons.push('technical score below 85');
   if(!row.trendPass)reasons.push('weak EMA/ATR trend');
