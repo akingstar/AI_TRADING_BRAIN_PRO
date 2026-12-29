@@ -6216,5 +6216,110 @@ renderChecks();renderSaved();
 })();
 </script>
 
+
+<script id="atbpEssentialWorkspaceCleanup">
+/* ATBP_ESSENTIAL_WORKSPACE_CLEANUP_V1 */
+document.addEventListener("DOMContentLoaded",()=>{
+ const keepTitles=new Set([
+  "Cloud AI Engine",
+  "AI Signal Journal",
+  "Paper Portfolio Risk Governor",
+  "Paper Performance Analytics",
+  "Paper Trading",
+  "Historical Strategy Backtest",
+  "Persistent Cloud Signal History",
+  "Cloud Signal Performance",
+  "Multi-Timeframe Confluence",
+  "Portfolio Risk Calculator",
+  "ATR Smart Risk Engine",
+  "Signal Engine"
+ ]);
+ const keepIds=new Set([
+  "singleCoinChart",
+  "marketScanner",
+  "paperAnalytics",
+  "aiMtfTradeSetup",
+  "aiObjectiveOutcomeValidator",
+  "aiBeginnerAcademyPro"
+ ]);
+ const idMap={
+  "AI Signal Journal":"signalJournal",
+  "Paper Portfolio Risk Governor":"paperGovernor",
+  "Paper Trading":"paperTrading",
+  "Historical Strategy Backtest":"strategyBacktest",
+  "Multi-Timeframe Confluence":"mtfConfluence",
+  "Portfolio Risk Calculator":"portfolioRisk",
+  "ATR Smart Risk Engine":"atrRisk",
+  "Signal Engine":"signalEngine"
+ };
+ const main=document.querySelector("main");
+ if(!main)return;
+ main.id="top";
+
+ const sections=[...main.querySelectorAll("section.card")];
+ for(const section of sections){
+  const title=(section.querySelector("h2,h3")?.textContent||"").replace(/\s+/g," ").trim();
+  if(!section.id&&idMap[title])section.id=idMap[title];
+  section.hidden=!(keepIds.has(section.id)||keepTitles.has(title));
+ }
+
+ const workspace=document.getElementById("atbpWorkspace");
+ if(workspace){
+  const heading=workspace.querySelector(".atbp-workspace-head h2");
+  if(heading)heading.textContent="Core Trading Tools";
+  workspace.querySelector(".atbp-workspace-head p")?.remove();
+  workspace.querySelector("#atbpModuleSearch")?.remove();
+
+  for(const group of workspace.querySelectorAll(".atbp-module-group")){
+   const visible=[...group.querySelectorAll(".atbp-group-content>section")].filter(x=>!x.hidden);
+   group.hidden=visible.length===0;
+   group.open=false;
+   const count=group.querySelector(".atbp-group-count");
+   if(count)count.textContent=visible.length+" tools";
+   group.querySelector("summary small")?.remove();
+  }
+ }
+
+ const nav=document.getElementById("atbpDeploymentRepair");
+ if(nav){
+  nav.querySelector("h2")?.remove();
+  nav.querySelectorAll("p").forEach(x=>x.remove());
+  const links=nav.querySelector(".atbp-links");
+  if(links){
+   links.innerHTML="";
+   const items=[
+    ["Overview","top"],
+    ["Live Chart","singleCoinChart"],
+    ["Scanner","marketScanner"],
+    ["Signals","signalJournal"],
+    ["Paper Trading","paperTrading"],
+    ["Risk","paperGovernor"],
+    ["MTF","mtfConfluence"],
+    ["Backtest","strategyBacktest"]
+   ];
+   for(const [label,id] of items){
+    if(!document.getElementById(id))continue;
+    const a=document.createElement("a");
+    a.href="#"+id;
+    a.textContent=label;
+    links.appendChild(a);
+   }
+  }
+ }
+
+ const style=document.createElement("style");
+ style.textContent=`
+  #atbpDeploymentRepair{padding:7px 12px!important}
+  #atbpDeploymentRepair .atbp-links{display:flex!important;gap:5px!important;overflow-x:auto!important;white-space:nowrap!important}
+  #atbpDeploymentRepair a{padding:8px 11px!important;font-size:11px!important}
+  #atbpModuleStatus{display:none!important}
+  #atbpWorkspace .atbp-workspace-head{margin:18px 0 10px}
+  #atbpWorkspace .atbp-module-group[hidden]{display:none!important}
+  section[hidden]{display:none!important}
+ `;
+ document.head.appendChild(style);
+});
+</script>
+
 </body>
 </html>
