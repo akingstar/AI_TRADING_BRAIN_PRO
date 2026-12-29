@@ -482,6 +482,9 @@ document.addEventListener("DOMContentLoaded",()=>{
  <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Samples</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiAssetRows"><tr><td colspan="5">Waiting for verified outcomes.</td></tr></tbody></table></div>
  <h4>Learning profiles</h4>
  <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Timeframe</th><th>Direction</th><th>Samples</th><th>Win Rate</th><th>Decision</th></tr></thead><tbody id="aiLearningRows"><tr><td colspan="6">Collecting outcomes.</td></tr></tbody></table></div>
+ <h4>Strategy Consensus Performance</h4>
+ <div class="tablewrap"><table><thead><tr><th>Agreement</th><th>Completed</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiConsensusRows"><tr><td colspan="5">Collecting consensus outcomes.</td></tr></tbody></table></div>
+ <p class="small">Consensus groups include only signals recorded with vote data. Older records are excluded. Historical results are not a future guarantee.</p>
  <p class="small">Win rate = PASS ÷ (PASS + FAIL). Historical performance is not a future guarantee.</p>
 </section>
 
@@ -1489,7 +1492,7 @@ function renderAiLearningDashboard(){
   const wins=done.filter(x=>x.outcome==='PASS').length;
   const losses=done.length-wins;
   const pending=signalJournal.filter(x=>x.outcome==='PENDING').length;
-  const assets=new Map(),profiles=new Map();
+  const assets=new Map(),profiles=new Map(),consensus=new Map();
 
   for(const x of done){
     const a=assets.get(x.symbol)||{wins:0,losses:0};
@@ -1499,6 +1502,14 @@ function renderAiLearningDashboard(){
     const g=profiles.get(key)||{symbol:x.symbol,tf:x.timeframe,side,wins:0,losses:0};
     if(x.outcome==='PASS')g.wins++;else g.losses++;
     profiles.set(key,g);
+
+    const votes=Number(x.consensusVotes),total=Number(x.consensusTotal);
+    if(Number.isFinite(votes)&&Number.isFinite(total)&&total>0&&votes>=3){
+      const ck=votes+'/'+total;
+      const cg=consensus.get(ck)||{votes,total,wins:0,losses:0};
+      if(x.outcome==='PASS')cg.wins++;else cg.losses++;
+      consensus.set(ck,cg);
+    }
   }
 
   const mature=[...profiles.values()].filter(x=>x.wins+x.losses>=20);
@@ -1521,6 +1532,12 @@ function renderAiLearningDashboard(){
     const n=x.wins+x.losses,wr=x.wins/n*100;
     return `<tr><td>${x.symbol}</td><td>${x.tf}</td><td>${x.side}</td><td>${n}</td><td>${wr.toFixed(1)}%</td><td>${n<20?'COLLECTING':wr<40?'WAIT FILTER':'NO FILTER'}</td></tr>`;
   }).join('')||'<tr><td colspan="6">No learning profiles yet.</td></tr>';
+
+  const consensusRows=[...consensus.values()].sort((a,b)=>a.votes-b.votes);
+  el('aiConsensusRows').innerHTML=consensusRows.map(x=>{
+    const n=x.wins+x.losses;
+    return `<tr><td>${x.votes}/${x.total}</td><td>${n}</td><td class="green">${x.wins}</td><td class="red">${x.losses}</td><td>${(x.wins/n*100).toFixed(1)}%</td></tr>`;
+  }).join('')||'<tr><td colspan="5">No completed consensus-tracked outcomes yet.</td></tr>';
 }
 
 function checkSignalAlerts(){
@@ -1546,6 +1563,8 @@ function checkSignalAlerts(){
         price:x.last,
         score:x.score,
         rsi:x.rsi,
+        consensusVotes:Math.max(Number(x.consensusCall)||0,Number(x.consensusPut)||0),
+        consensusTotal:Number(x.consensusTotal)||0,
         expiryAt:(bucket+1)*(durations[tf]||900000),
         outcome:'PENDING'
       });
