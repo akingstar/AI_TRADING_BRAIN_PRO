@@ -1512,5 +1512,114 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiAlertCenter">
+ <div class="top"><h3>AI Signal Alert Center</h3><b id="aacStatus">READY</b></div>
+ <div class="controls">
+  <label>Minimum score
+   <select id="aacMin">
+    <option value="55">55</option><option value="65" selected>65</option>
+    <option value="70">70</option><option value="75">75</option><option value="80">80</option>
+   </select>
+  </label>
+  <label><input type="checkbox" id="aacNotify"> Browser notifications</label>
+  <label><input type="checkbox" id="aacSound"> Alert sound</label>
+  <button id="aacClear" class="secondary">Clear history</button>
+ </div>
+ <div class="grid">
+  <div class="metric"><span>Active Alerts</span><b id="aacActive">0</b></div>
+  <div class="metric"><span>New Signals</span><b id="aacNew">0</b></div>
+  <div class="metric"><span>Last Alert</span><b id="aacLast">—</b></div>
+ </div>
+ <div class="tablewrap">
+  <table><thead><tr><th>Time</th><th>Asset</th><th>Signal</th><th>Score</th><th>Reason</th></tr></thead>
+  <tbody id="aacRows"><tr><td colspan="5">Waiting for new signals</td></tr></tbody></table>
+ </div>
+ <p style="font-size:12px;opacity:.7">Signals are technical-rule alerts, not verified predictions or guaranteed returns.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_ALERT_CENTER */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const KEY="atbp_signal_alerts_v1";
+ const SEEN="atbp_signal_seen_v1";
+ let history=[],seen={},active=0,newCount=0;
+ try{history=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){}
+ try{seen=JSON.parse(localStorage.getItem(SEEN)||"{}");}catch(e){}
+ const clean=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const save=()=>{
+  try{
+   localStorage.setItem(KEY,JSON.stringify(history.slice(0,200)));
+   localStorage.setItem(SEEN,JSON.stringify(seen));
+  }catch(e){}
+ };
+ const readMarkets=()=>{
+  for(const k of ["markets","marketData","scannerResults","scanResults"]){
+   if(Array.isArray(window[k]))return window[k];
+  }
+  return [];
+ };
+ function extract(r){
+  const signal=String(r.signal||r.action||r.recommendation||"").toUpperCase();
+  const trend=String(r.trend||r.direction||"").toUpperCase();
+  const side=signal.includes("CALL")||signal.includes("BUY")||trend.includes("BULL")?"CALL":
+   signal.includes("PUT")||signal.includes("SELL")||trend.includes("BEAR")?"PUT":"WAIT";
+  const score=Number(r.score??r.confidence??0);
+  return {symbol:String(r.symbol||r.asset||r.pair||"UNKNOWN"),side,score};
+ }
+ function notify(item){
+  if($("aacNotify").checked&&"Notification" in window&&Notification.permission==="granted"){
+   try{new Notification("AI Trading Brain: "+item.side,{body:item.symbol+" · Score "+item.score});}catch(e){}
+  }
+  if($("aacSound").checked){
+   try{
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(C){const c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=660;g.gain.value=.04;o.start();o.stop(c.currentTime+.12);o.onended=()=>c.close();}
+   }catch(e){}
+  }
+ }
+ function render(){
+  $("aacActive").textContent=active;
+  $("aacNew").textContent=newCount;
+  $("aacLast").textContent=history[0]?new Date(history[0].time).toLocaleTimeString():"—";
+  $("aacRows").innerHTML=history.slice(0,40).map(x=>`<tr><td>${new Date(x.time).toLocaleTimeString()}</td><td>${clean(x.symbol)}</td><td>${clean(x.side)}</td><td>${x.score}</td><td>${clean(x.reason)}</td></tr>`).join("")||'<tr><td colspan="5">No alerts yet</td></tr>';
+ }
+ function process(){
+  const rows=readMarkets();
+  if(!rows.length){$("aacStatus").textContent="WAITING FOR SCANNER";return;}
+  const min=Number($("aacMin").value),current={};
+  let added=0;
+  for(const r of rows){
+   const x=extract(r);
+   if(x.side==="WAIT"||!Number.isFinite(x.score)||x.score<min)continue;
+   const id=x.symbol+":"+x.side;
+   current[id]=true;
+   if(seen[id])continue;
+   const item={symbol:x.symbol,side:x.side,score:x.score,time:Date.now(),reason:"New qualifying scanner signal"};
+   history.unshift(item);seen[id]=Date.now();added++;newCount++;
+   notify(item);
+  }
+  active=Object.keys(current).length;
+  const now=Date.now();
+  for(const [k,t] of Object.entries(seen))if(now-t>86400000)delete seen[k];
+  if(added){save();render();}
+  $("aacStatus").textContent="MONITORING";
+  if(!added)render();
+ }
+ $("aacNotify").addEventListener("change",async()=>{
+  if($("aacNotify").checked&&"Notification" in window&&Notification.permission==="default"){
+   const permission=await Notification.requestPermission();
+   if(permission!=="granted")$("aacNotify").checked=false;
+  }
+ });
+ $("aacClear").addEventListener("click",()=>{
+  history=[];save();render();
+ });
+ render();
+ setInterval(process,5000);
+ window.addEventListener("online",process);
+})();
+</script>
+
 </body>
 </html>
