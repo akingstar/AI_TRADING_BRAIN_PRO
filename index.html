@@ -156,7 +156,7 @@ footer{border-top:1px solid #253750;margin-top:30px}
 
 /* ATBP_SIGNAL_OUTCOME_UI */
 #journalRows td{vertical-align:middle;white-space:nowrap}
-#journalRows td:nth-child(7){font-weight:800}
+#journalRows td:nth-child(8){font-weight:800}
 #journalRows .green{color:#20d6a0}
 #journalRows .red{color:#ff667e}
 @media(max-width:650px){
@@ -460,7 +460,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   </div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>TIME</th><th>PAIR</th><th>TF</th><th>SIGNAL</th><th>ENTRY</th><th>SCORE</th><th>RESULT</th><th>EXIT</th><th>MOVE</th></tr></thead>
+      <thead><tr><th>TIME</th><th>EXPIRY</th><th>PAIR</th><th>TF</th><th>SIGNAL</th><th>ENTRY</th><th>SCORE</th><th>RESULT</th><th>EXIT</th><th>MOVE</th></tr></thead>
       <tbody id="journalRows"><tr><td colspan="9">No signals saved yet.</td></tr></tbody>
     </table>
   </div>
@@ -1273,11 +1273,13 @@ function renderSignalJournal(){
     return filter==='ALL'||result===filter;
   }).slice(0,100);
   $('journalRows').innerHTML=visibleSignals.map(x=>{
+    const expiry=Number.isFinite(Number(x.expiryAt))?new Date(Number(x.expiryAt)).toLocaleString():'—';
     const outcome=x.outcome||'UNVERIFIED';
     const color=outcome==='PASS'?'green':outcome==='FAIL'?'red':'';
     const move=Number.isFinite(Number(x.movePct))?((x.movePct>=0?'+':'')+Number(x.movePct).toFixed(3)+'%'):'—';
     return `<tr>
       <td>${new Date(x.time).toLocaleString()}</td>
+      <td>${expiry}</td>
       <td><b>${x.symbol}</b></td>
       <td>${x.timeframe}</td>
       <td class="${x.side==='CALL'?'green':'red'}">${x.side}</td>
@@ -1287,7 +1289,7 @@ function renderSignalJournal(){
       <td>${Number.isFinite(Number(x.resultPrice))?price(x.resultPrice):'—'}</td>
       <td class="${Number(x.movePct)>=0?'green':'red'}">${move}</td>
     </tr>`;
-  }).join('')||'<tr><td colspan="9">No signals saved yet.</td></tr>';
+  }).join('')||'<tr><td colspan="10">No signals saved yet.</td></tr>';
 }
 
 function checkSignalAlerts(){
