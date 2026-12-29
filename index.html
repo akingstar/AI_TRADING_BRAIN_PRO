@@ -90,7 +90,24 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
       <option>1m</option><option>5m</option><option selected>15m</option>
       <option>30m</option><option>1h</option><option>4h</option><option>1d</option>
     </select>
+    <select id="btStrategy">
+      <option value="ema">EMA Crossover</option>
+      <option value="rsi">EMA + RSI Confirmation</option>
+    </select>
+    <select id="btStop">
+      <option value="0.5">Stop 0.5%</option>
+      <option value="1" selected>Stop 1%</option>
+      <option value="1.5">Stop 1.5%</option>
+      <option value="2">Stop 2%</option>
+    </select>
+    <select id="btTarget">
+      <option value="1">Target 1%</option>
+      <option value="2" selected>Target 2%</option>
+      <option value="3">Target 3%</option>
+      <option value="4">Target 4%</option>
+    </select>
     <button class="primary" id="btBtn" onclick="runBacktest()">RUN BACKTEST</button>
+    <button onclick="exportBacktest()">EXPORT CSV</button>
     <button onclick="enableAlerts()">ENABLE SIGNAL ALERTS</button>
   </div>
   <p id="btMessage">Test EMA 9/21 crossover strategy on historical candles.</p>
@@ -259,18 +276,29 @@ function toggleAuto(){
 
 let alertedSignals=new Set();
 
+
+let lastBacktestTrades=[];
+let lastBacktestMeta=null;
+
 async function runBacktest(){
   const btn=$('btBtn');
   btn.disabled=true;
   $('btMessage').textContent='Downloading historical candles...';
+
   try{
     const symbol=$('btPair').value;
     const tf=$('btTimeframe').value;
+    const strategy=$('btStrategy').value;
+    const stopPct=Number($('btStop').value)/100;
+    const targetPct=Number($('btTarget').value)/100;
+
     const candles=await getJSON(API+'/klines?symbol='+symbol+'&interval='+tf+'&limit=500');
     if(!Array.isArray(candles)||candles.length<40)throw Error('Not enough historical candles');
 
     const closes=candles.map(x=>Number(x[4]));
     const opens=candles.map(x=>Number(x[1]));
+    const highs=candles.map(x=>Number(x[2]));
+    const lows=candles.map(x=>Number(x[3]));
     const fast=ema(closes,9),slow=ema(closes,21);
     const offsetFast=closes.length-fast.length;
     const offsetSlow=closes.length-slow.length;
@@ -282,17 +310,18 @@ async function runBacktest(){
     const trades=[];
     const feeRate=0.001;
 
-    function closePosition(exitPrice,time){
+    function closePosition(exitPrice,time,reason){
       if(!position)return;
       const direction=position.side==='CALL'?1:-1;
       const gross=direction*(exitPrice-position.entry)/position.entry*position.size;
-      const fees=position.size*feeRate+(position.size+gross)*feeRate;
+      const fees=position.size*feeRate+Math.max(0,position.size+gross)*feeRate;
       const net=gross-fees;
       equity+=net;
       if(net>0){wins++;grossProfit+=net}else{grossLoss+=Math.abs(net)}
       trades.push({
-        side:position.side,entry:position.entry,exit:exitPrice,
-        pnl:net,time
+        symbol,side:position.side,entry:position.entry,exit:exitPrice,
+        size:position.size,pnl:net,reason,
+        entryTime:position.entryTime,exitTime:time
       });
       peak=Math.max(peak,equity);
       maxDD=Math.max(maxDD,(peak-equity)/peak*100);
@@ -301,24 +330,52 @@ async function runBacktest(){
 
     for(let i=22;i<candles.length-1;i++){
       if(f[i]===null||sl[i]===null||f[i-1]===null||sl[i-1]===null)continue;
+
       const crossUp=f[i]>sl[i]&&f[i-1]<=sl[i-1];
       const crossDown=f[i]<sl[i]&&f[i-1]>=sl[i-1];
       const nextOpen=opens[i+1];
 
-      if(position&&((position.side==='CALL'&&crossDown)||(position.side==='PUT'&&crossUp))){
-        closePosition(nextOpen,candles[i+1][0]);
+      if(position){
+        const stopPrice=position.side==='CALL'
+          ?position.entry*(1-stopPct):position.entry*(1+stopPct);
+        const targetPrice=position.side==='CALL'
+          ?position.entry*(1+targetPct):position.entry*(1-targetPct);
+
+        const stopHit=position.side==='CALL'
+          ?lows[i]<=stopPrice:highs[i]>=stopPrice;
+        const targetHit=position.side==='CALL'
+          ?highs[i]>=targetPrice:lows[i]<=targetPrice;
+
+        if(stopHit){
+          closePosition(stopPrice,candles[i][0],'STOP LOSS');
+        }else if(targetHit){
+          closePosition(targetPrice,candles[i][0],'TAKE PROFIT');
+        }else if((position.side==='CALL'&&crossDown)||(position.side==='PUT'&&crossUp)){
+          closePosition(nextOpen,candles[i+1][0],'REVERSE SIGNAL');
+        }
       }
+
       if(!position&&(crossUp||crossDown)){
-        const size=Math.min(100,equity);
-        if(size>0)position={side:crossUp?'CALL':'PUT',entry:nextOpen,size};
+        const side=crossUp?'CALL':'PUT';
+        const momentum=rsi(closes.slice(0,i+1),14);
+        const confirmed=strategy==='ema'||
+          (side==='CALL'&&momentum>=50)||(side==='PUT'&&momentum<=50);
+
+        if(confirmed&&equity>0){
+          const size=Math.min(100,equity);
+          position={side,entry:nextOpen,size,entryTime:candles[i+1][0]};
+        }
       }
     }
 
-    if(position)closePosition(closes.at(-1),candles.at(-1)[0]);
+    if(position)closePosition(closes.at(-1),candles.at(-1)[0],'END OF TEST');
 
     const net=equity-1000;
     const winRate=trades.length?wins/trades.length*100:0;
     const pf=grossLoss===0?(grossProfit>0?'∞':'0'):(grossProfit/grossLoss).toFixed(2);
+
+    lastBacktestTrades=trades;
+    lastBacktestMeta={symbol,tf,strategy,stopPct,targetPct,starting:1000,ending:equity};
 
     $('btPnl').textContent=money(net);
     $('btPnl').className='metric '+(net>=0?'green':'red');
@@ -329,7 +386,7 @@ async function runBacktest(){
     $('btEnd').textContent=money(equity);
     $('btPf').textContent=pf;
     $('btCandles').textContent=candles.length;
-    $('btMessage').textContent=symbol+' · '+tf+' · Historical EMA crossover simulation complete.';
+    $('btMessage').textContent=symbol+' · '+tf+' · '+(strategy==='ema'?'EMA Crossover':'EMA + RSI')+' · Backtest complete.';
 
     $('btResults').innerHTML=trades.slice().reverse().map((t,i)=>`
       <tr>
@@ -338,13 +395,39 @@ async function runBacktest(){
         <td>${price(t.entry)}</td>
         <td>${price(t.exit)}</td>
         <td class="${t.pnl>=0?'green':'red'}">${money(t.pnl)}</td>
-        <td class="${t.pnl>=0?'green':'red'}">${t.pnl>=0?'WIN':'LOSS'}</td>
+        <td>${t.reason}</td>
       </tr>`).join('')||'<tr><td colspan="6">No crossover trades in this sample.</td></tr>';
+
   }catch(e){
     $('btMessage').textContent='Backtest error: '+e.message;
-  }finally{btn.disabled=false}
+  }finally{
+    btn.disabled=false;
+  }
 }
 
+function exportBacktest(){
+  if(!lastBacktestMeta||!lastBacktestTrades.length){
+    alert('Run a backtest first.');
+    return;
+  }
+  const columns=['symbol','side','entry','exit','size','pnl','reason','entryTime','exitTime'];
+  const rows=[columns.join(',')];
+  for(const trade of lastBacktestTrades){
+    rows.push(columns.map(k=>{
+      const value=trade[k]??'';
+      return '"'+String(value).replace(/"/g,'""')+'"';
+    }).join(','));
+  }
+  const blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='backtest-'+lastBacktestMeta.symbol+'-'+lastBacktestMeta.tf+'.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 async function enableAlerts(){
   if(!('Notification' in window)){
     alert('Browser notifications are not supported.');
