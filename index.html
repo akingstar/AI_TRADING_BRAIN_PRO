@@ -1086,12 +1086,15 @@ function renderPaperRisk(){
   $('paperLossLimit').textContent=money(maxLoss);
   $('paperAvailable').textContent=money(paper.balance);
 
-  status.textContent=blocked?'● DAILY LIMIT HIT':'● PROTECTION ACTIVE';
-  status.className='pill '+(blocked?'warn':'status');
+  const overPositions=stats.open.length>Number(paperRisk.maxPositions);
+  status.textContent=blocked?'● DAILY LIMIT HIT':overPositions?'● OVER LIMIT':'● PROTECTION ACTIVE';
+  status.className='pill '+((blocked||overPositions)?'warn':'status');
 
-  if(blocked){
-    $('paperGuardInfo').textContent='Daily demo loss threshold reached. New entries are blocked until the next calendar day.';
-  }
+  $('paperGuardInfo').textContent=blocked
+    ?'Daily demo loss threshold reached. New entries are blocked until the next calendar day.'
+    :overPositions
+      ?'Existing open positions exceed the current limit. No new entries allowed until positions are closed.'
+      :'Risk protection is active. Limits apply to all new demo entries.';
 }
 
 function openTrade(i){
@@ -1526,7 +1529,7 @@ function renderAiLearningDashboard(){
   el('aiAssetCount').textContent=assets.size;
   el('aiProfileCount').textContent=mature.length;
   el('aiLearningState').textContent=done.length>=10?'LEARNING ACTIVE':'WARMING UP';
-  el('aiLearningNote').textContent=done.length<20?'Collecting verified outcomes. Filtering starts after 10 completed results for the same asset, timeframe and direction, only when win rate is below 40%.':'Learning from '+done.length+' completed outcomes. '+weak.length+' mature profiles meet the low-performance filter. This is rule-based historical learning.';
+  el('aiLearningNote').textContent=done.length<10?'Collecting verified outcomes. Filtering starts after 10 completed results for the same asset, timeframe and direction, only when win rate is below 40%.':'Learning from '+done.length+' completed outcomes. '+weak.length+' mature profiles meet the low-performance filter. This is rule-based historical learning.';
 
   el('aiAssetRows').innerHTML=[...assets.entries()].sort((a,b)=>(b[1].wins+b[1].losses)-(a[1].wins+a[1].losses)).slice(0,30).map(([symbol,a])=>{
     const n=a.wins+a.losses;
