@@ -3195,5 +3195,35 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCapitalRiskLimits">
+ <h3>AI Capital Risk Limits</h3>
+ <div class="grid" id="capitalLimitMetrics"></div>
+ <p id="capitalLimitStatus">Loading capital risk limits…</p>
+</section>
+<script>
+/* AI_CAPITAL_RISK_LIMITS */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json(),x=d.capital_intelligence?.risk_limits;
+   if(!x)throw Error("Risk limits are awaiting the next cloud scan.");
+   el("capitalLimitMetrics").innerHTML=[
+    ["Maximum per asset",x.max_asset_exposure_percent+"%"],
+    ["Maximum total exposure",x.max_total_exposure_percent+"%"],
+    ["Actual exposure",x.actual_exposure_percent+"%"],
+    ["Cash reserve",x.cash_reserve_percent+"%"]
+   ].map(a=>`<div class="metric"><span>${esc(a[0])}</span><b>${esc(a[1])}</b></div>`).join("");
+   el("capitalLimitStatus").textContent=x.enforced?"Hard exposure limits applied to research allocations.":"Limits not confirmed.";
+  }catch(e){el("capitalLimitStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
