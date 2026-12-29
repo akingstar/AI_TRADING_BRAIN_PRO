@@ -270,6 +270,25 @@ independent_summary = {
     "excluded_overlapping_records": len(completed) - len(independent_records),
     "sample_status": "SUPPORTED_SAMPLE" if len(independent_records) >= 30 else "LIMITED_SAMPLE"
 }
+
+independent_direction_groups = {}
+for item in independent_records:
+    direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
+    if direction in ("CALL", "BULLISH", "BUY"):
+        direction = "CALL"
+    elif direction in ("PUT", "BEARISH", "SELL"):
+        direction = "PUT"
+    else:
+        continue
+    independent_direction_groups.setdefault(direction, []).append(item)
+
+independent_by_direction = {
+    direction: {
+        **summarize(rows),
+        "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
+    }
+    for direction, rows in independent_direction_groups.items()
+}
 now_ms = int(time.time() * 1000)
 recent_windows = {}
 for label, days in (("30D", 30), ("90D", 90)):
@@ -309,6 +328,7 @@ report = {
     "by_direction": by_direction,
     "by_asset_timeframe_direction": by_asset_timeframe_direction,
     "non_overlapping_validation": independent_summary,
+    "independent_by_direction": independent_by_direction,
     "recent_windows": recent_windows,
     "records": records
 }

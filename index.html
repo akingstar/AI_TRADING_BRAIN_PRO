@@ -3979,6 +3979,11 @@ scan();
   <thead><tr><th>Selected trades</th><th>Excluded overlaps</th><th>Wins</th><th>Losses</th><th>Net accuracy</th><th>Net expectancy</th><th>Net PF</th><th>Max drawdown</th><th>Evidence</th></tr></thead>
   <tbody id="outcomeIndependent"></tbody>
  </table></div>
+ <h4>Independent Direction Performance</h4>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Direction</th><th>Trades</th><th>Wins</th><th>Losses</th><th>Net accuracy</th><th>Net expectancy</th><th>Net PF</th><th>Evidence</th></tr></thead>
+  <tbody id="outcomeIndependentDirections"></tbody>
+ </table></div>
  <h4>Recent Rolling Performance</h4>
  <div class="tablewrap"><table>
   <thead><tr><th>Window</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th><th>Max drawdown</th><th>Evidence</th></tr></thead>
@@ -4019,6 +4024,7 @@ scan();
    $("outcomeRecentWindows").innerHTML=Object.entries(d.recent_windows||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td><td>${v.net_profit_factor==null?"—":Number(v.net_profit_factor).toFixed(3)}</td><td>${pct(v.net_max_drawdown_percent)}</td><td>${esc(v.sample_status)}</td></tr>`).join("")||'<tr><td colspan="9">Recent performance data unavailable.</td></tr>';
    const iv=d.non_overlapping_validation||{};
    $("outcomeIndependent").innerHTML=`<tr><td>${esc(iv.evaluated)}</td><td>${esc(iv.excluded_overlapping_records)}</td><td>${esc(iv.wins)}</td><td>${esc(iv.losses)}</td><td>${pct(iv.net_accuracy_percent)}</td><td>${pct(iv.average_net_return_percent)}</td><td>${iv.net_profit_factor==null?"—":Number(iv.net_profit_factor).toFixed(3)}</td><td>${pct(iv.net_max_drawdown_percent)}</td><td>${esc(iv.sample_status)}</td></tr>`;
+   $("outcomeIndependentDirections").innerHTML=Object.entries(d.independent_by_direction||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td><td>${v.net_profit_factor==null?"—":Number(v.net_profit_factor).toFixed(3)}</td><td>${esc(v.sample_status)}</td></tr>`).join("")||'<tr><td colspan="8">Independent directional results unavailable.</td></tr>';
    const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
    const assetRows=obj=>ranked(obj).map(([k,v])=>
     `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
