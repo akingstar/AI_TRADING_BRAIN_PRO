@@ -2696,5 +2696,80 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiUnifiedCommandCenter">
+ <div class="top"><h3>AI Trading Brain — Unified Command Center</h3><b id="uccStatus">INITIALIZING</b></div>
+ <div class="grid">
+  <div class="metric"><span>Modules Detected</span><b id="uccModules">0</b></div>
+  <div class="metric"><span>Local Storage</span><b id="uccStorage">0 KB</b></div>
+  <div class="metric"><span>Market Connection</span><b id="uccNetwork">—</b></div>
+  <div class="metric"><span>Last Refresh</span><b id="uccRefresh">—</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap" id="uccNavigation"></div>
+ <h4>Module Availability</h4>
+ <div id="uccModulesList"></div>
+ <h4>Application Resources</h4>
+ <div id="uccResources">Checking browser resources…</div>
+ <p style="font-size:12px;opacity:.7">Navigation and monitoring only. This dashboard does not change trading settings or execute orders.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_UNIFIED_COMMAND_CENTER */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const modules=[
+  ["Market Scanner","scanner","market"],
+  ["Paper Trading","paper","paper"],
+  ["Paper Risk Governor","risk","risk"],
+  ["Paper Analytics","analytics","analytics"],
+  ["AI Strategy Lab","strategy","strategy"],
+  ["AI Signal Alerts","alerts","alerts"],
+  ["Walk Forward Backtest","walkforward","walkforward"],
+  ["Portfolio Intelligence","portfolio","portfolio"],
+  ["Market Regime Lab","regime","regime"],
+  ["Paper Order Manager","orders","orders"],
+  ["Multi-Timeframe Intelligence","mtfIntelligencePro","mtf"],
+  ["Data Vault","aiDataVault","vault"],
+  ["Strategy Optimizer","aiStrategyOptimizer","optimizer"],
+  ["Smart Watchlist","aiSmartWatchlist","watchlist"],
+  ["Correlation Intelligence","aiCorrelationLab","correlation"],
+  ["Portfolio Stress Test","aiPortfolioStressLab","stress"],
+  ["Trading Journal","aiTradingJournalPro","journal"]
+ ];
+ const nav=$("uccNavigation");
+ nav.innerHTML=modules.map(([name,id])=>`<button type="button" data-go="${id}" class="secondary">${name}</button>`).join("");
+ nav.addEventListener("click",e=>{
+  const b=e.target.closest("[data-go]");if(!b)return;
+  const target=document.getElementById(b.dataset.go);
+  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
+ });
+ function refresh(){
+  const found=modules.filter(([,id])=>document.getElementById(id));
+  $("uccModules").textContent=found.length+"/"+modules.length;
+  $("uccModulesList").innerHTML=modules.map(([name,id])=>{
+   const ok=!!document.getElementById(id);
+   return `<div style="display:flex;justify-content:space-between;padding:5px 0"><span>${name}</span><b>${ok?"AVAILABLE":"NOT DETECTED"}</b></div>`;
+  }).join("");
+  let bytes=0;
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith("atbp_"))bytes+=new Blob([k,localStorage.getItem(k)||""]).size;}}catch{}
+  $("uccStorage").textContent=(bytes/1024).toFixed(1)+" KB";
+  $("uccNetwork").textContent=navigator.onLine?"ONLINE":"OFFLINE";
+  $("uccRefresh").textContent=new Date().toLocaleTimeString();
+  $("uccStatus").textContent=found.length===modules.length?"ALL MODULES DETECTED":"PARTIAL MODULES";
+  const resources=[
+   ["Browser storage",typeof localStorage!=="undefined"],
+   ["Fetch API",typeof fetch==="function"],
+   ["Notifications","Notification"in window],
+   ["Service Worker","serviceWorker"in navigator],
+   ["Secure context",window.isSecureContext]
+  ];
+  $("uccResources").innerHTML=resources.map(([n,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${n}</span><b>${v?"AVAILABLE":"UNAVAILABLE"}</b></div>`).join("");
+ }
+ window.addEventListener("online",refresh);
+ window.addEventListener("offline",refresh);
+ refresh();
+ setInterval(refresh,30000);
+})();
+</script>
+
 </body>
 </html>
