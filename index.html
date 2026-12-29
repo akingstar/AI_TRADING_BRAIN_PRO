@@ -496,10 +496,10 @@ document.addEventListener("DOMContentLoaded",()=>{
  <div class="tablewrap"><table><thead><tr><th>Agreement</th><th>Completed</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiConsensusRows"><tr><td colspan="5">Collecting consensus outcomes.</td></tr></tbody></table></div>
  <p class="small">Consensus groups include only signals recorded with vote data. Older records are excluded. Historical results are not a future guarantee.</p>
  <h4>Strategy Performance Ranking</h4>
- <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Runs</th><th>Total Trades</th><th>Weighted Win Rate</th><th>Avg Profit Factor</th><th>Worst DD</th><th>Risk Status</th></tr></thead><tbody id="aiStrategyRankRows"><tr><td colspan="7">Run backtests to build rankings.</td></tr></tbody></table></div>
+ <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Runs</th><th>Total Trades</th><th>Risk Score</th><th>Weighted Win Rate</th><th>Avg Expectancy</th><th>Avg Profit Factor</th><th>Worst DD</th><th>Risk Status</th></tr></thead><tbody id="aiStrategyRankRows"><tr><td colspan="9">Run backtests to build rankings.</td></tr></tbody></table></div>
  <div class="top"><h4>Recent Strategy Backtests</h4><button onclick="exportStrategyBacktests()">EXPORT BACKTEST CSV</button></div>
  <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Asset / TF</th><th>Trades</th><th>Win Rate</th><th>Profit Factor</th><th>Max DD</th><th>Net P/L</th></tr></thead><tbody id="aiBacktestRows"><tr><td colspan="7">No saved backtests yet.</td></tr></tbody></table></div>
- <p class="small">Results are saved on this browser. Compare trade count, profit factor and drawdown alongside win rate; small samples can be misleading.</p>
+ <p class="small">Risk Score weights profit factor (50), drawdown (30) and positive expectancy (20). Scores require at least 30 trades across 2 runs; historical rankings are not forecasts.</p>
  <p class="small">Win rate = PASS ÷ (PASS + FAIL). Historical performance is not a future guarantee.</p>
 </section>
 
@@ -1643,7 +1643,7 @@ function renderAiLearningDashboard(){
   const ranking=new Map();
   for(const x of backtests){
     const key=x.strategyName||x.strategy||'Unknown';
-    const g=ranking.get(key)||{runs:0,trades:0,wins:0,pf:[],worstDD:0};
+    const g=ranking.get(key)||{runs:0,trades:0,wins:0,pf:[],worstDD:0,expectancyTotal:0};
     const trades=Number(x.trades)||0;
     g.runs++;
     g.trades+=trades;
@@ -1651,17 +1651,28 @@ function renderAiLearningDashboard(){
     const pf=Number(x.profitFactor);
     if(Number.isFinite(pf)&&pf>0&&pf<999)g.pf.push(pf);
     g.worstDD=Math.max(g.worstDD,Number(x.maxDD)||0);
+    g.expectancyTotal+=trades*(Number(x.expectancy)||0);
     ranking.set(key,g);
   }
   el('aiStrategyRankRows').innerHTML=[...ranking.entries()]
-    .sort((a,b)=>(b[1].wins/(b[1].trades||1))-(a[1].wins/(a[1].trades||1)))
     .map(([name,g])=>{
       const rate=g.trades?g.wins/g.trades*100:0;
       const avgPF=g.pf.length?g.pf.reduce((a,b)=>a+b,0)/g.pf.length:null;
-      const status=g.trades<30||g.runs<2?'INSUFFICIENT DATA':avgPF===null?'INSUFFICIENT DATA':avgPF<1||g.worstDD>15?'CAUTION':avgPF>=1.2&&g.worstDD<=10?'HEALTHY':'WATCH';
+      const expectancy=g.trades?g.expectancyTotal/g.trades:0;
+      const enough=g.trades>=30&&g.runs>=2&&avgPF!==null;
+      const pfPoints=avgPF===null?0:Math.min(avgPF/2,1)*50;
+      const ddPoints=Math.max(0,1-g.worstDD/20)*30;
+      const expectancyPoints=expectancy>0?20:0;
+      const score=enough?Math.max(0,Math.min(100,pfPoints+ddPoints+expectancyPoints)):null;
+      const status=!enough?'INSUFFICIENT DATA':avgPF<1||g.worstDD>15||expectancy<=0?'CAUTION':avgPF>=1.2&&g.worstDD<=10?'HEALTHY':'WATCH';
       const statusClass=status==='HEALTHY'?'green':status==='CAUTION'?'red':'';
-      return `<tr><td>${name}</td><td>${g.runs}</td><td>${g.trades}</td><td>${rate.toFixed(1)}%</td><td>${avgPF===null?'—':avgPF.toFixed(2)}</td><td>${g.worstDD.toFixed(2)}%</td><td class="${statusClass}">${status}</td></tr>`;
-    }).join('')||'<tr><td colspan="7">Run backtests to build rankings.</td></tr>';
+      return {name,g,rate,avgPF,expectancy,score,status,statusClass};
+    })
+    .sort((a,b)=>(b.score??-1)-(a.score??-1))
+    .map(x=>{
+      const {name,g,rate,avgPF,expectancy,score,status,statusClass}=x;
+      return `<tr><td>${name}</td><td>${g.runs}</td><td>${g.trades}</td><td>${score===null?'—':score.toFixed(1)+'/100'}</td><td>${rate.toFixed(1)}%</td><td>${expectancy.toFixed(3)}</td><td>${avgPF===null?'—':avgPF.toFixed(2)}</td><td>${g.worstDD.toFixed(2)}%</td><td class="${statusClass}">${status}</td></tr>`;
+    }).join('')||'<tr><td colspan="9">Run backtests to build rankings.</td></tr>';
 
   el('aiBacktestRows').innerHTML=backtests.slice(0,20).map(x=>{
     const pf=Number(x.profitFactor);
