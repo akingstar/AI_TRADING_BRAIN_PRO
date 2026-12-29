@@ -2920,5 +2920,50 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiMtfConfluenceBoard">
+ <div class="top"><h3>AI MTF Confluence Board</h3><b id="confluenceStatus">CONNECTING</b></div>
+ <div class="grid" id="confluenceMetrics"></div>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Direction</th><th>Alignment</th><th>Active TF</th><th>Classification</th><th>Bias</th></tr></thead>
+   <tbody id="confluenceRows"><tr><td colspan="6">Loading confluence…</td></tr></tbody>
+  </table>
+ </div>
+ <p style="font-size:12px;opacity:.7">Weighted trend alignment is descriptive only. CALL/PUT bias is not an execution instruction or a prediction of guaranteed outcomes.</p>
+</section>
+<script>
+/* AI_MTF_CONFLUENCE_BOARD */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Market data unavailable");
+   const d=await r.json();
+   const c=d.ai_confluence||{};
+   const entries=Object.entries(c.results||{}).sort((a,b)=>(b[1].alignment_score||0)-(a[1].alignment_score||0));
+   const bullish=entries.filter(x=>x[1].bias==="CALL_BIAS").length;
+   const bearish=entries.filter(x=>x[1].bias==="PUT_BIAS").length;
+   const waiting=entries.length-bullish-bearish;
+   $("confluenceStatus").textContent=entries.length?"UPDATED":"NO DATA";
+   $("confluenceMetrics").innerHTML=[
+    ["Assets",entries.length],["Bullish alignment",bullish],
+    ["Bearish alignment",bearish],["WAIT / mixed",waiting]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   $("confluenceRows").innerHTML=entries.length?entries.map(([symbol,x])=>
+    `<tr><td><b>${esc(symbol)}</b></td><td>${esc(x.direction)}</td><td>${esc(x.alignment_score)}%</td><td>${esc(x.active_timeframes)}/4</td><td>${esc(x.classification)}</td><td>${esc(x.bias)}</td></tr>`
+   ).join(""):'<tr><td colspan="6">No confluence records available.</td></tr>';
+  }catch(e){
+   $("confluenceStatus").textContent="UNAVAILABLE";
+   $("confluenceRows").innerHTML=`<tr><td colspan="6">${esc(e.message)}</td></tr>`;
+  }
+ }
+ load();
+ setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
