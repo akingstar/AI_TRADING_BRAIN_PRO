@@ -246,6 +246,30 @@ by_asset_timeframe_direction = {
     }
     for key, rows in edge_groups.items()
 }
+
+interval_ms = {"5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000}
+independent_groups = {}
+for item in completed:
+    key = (str(item.get("symbol", "UNKNOWN")), str(item.get("timeframe", "UNKNOWN")))
+    independent_groups.setdefault(key, []).append(item)
+
+independent_records = []
+for (symbol, tf), rows in independent_groups.items():
+    next_allowed = 0
+    duration = interval_ms.get(tf, 0)
+    for item in sorted(rows, key=lambda x: int(x.get("signal_candle_time", 0))):
+        signal_time = int(item.get("signal_candle_time", 0))
+        if signal_time < next_allowed:
+            continue
+        independent_records.append(item)
+        next_allowed = signal_time + int(item.get("horizon_candles", HORIZONS.get(tf, 1))) * duration
+
+independent_summary = {
+    **summarize(independent_records),
+    "selection_method": "greedy_chronological_non_overlapping_per_asset_timeframe",
+    "excluded_overlapping_records": len(completed) - len(independent_records),
+    "sample_status": "SUPPORTED_SAMPLE" if len(independent_records) >= 30 else "LIMITED_SAMPLE"
+}
 now_ms = int(time.time() * 1000)
 recent_windows = {}
 for label, days in (("30D", 30), ("90D", 90)):
@@ -284,6 +308,7 @@ report = {
     "by_asset_timeframe": by_asset_timeframe,
     "by_direction": by_direction,
     "by_asset_timeframe_direction": by_asset_timeframe_direction,
+    "non_overlapping_validation": independent_summary,
     "recent_windows": recent_windows,
     "records": records
 }
