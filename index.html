@@ -461,7 +461,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   <p id="message">Ready to scan live market data.</p>
   <div class="tablewrap">
   <table>
-    <thead><tr><th>PAIR</th><th>PRICE</th><th>24H %</th><th>RSI</th><th>EMA TREND</th><th>MACD</th><th>AI SCORE</th><th>SIGNAL</th><th>ACTION</th><th>WHY THIS RESULT?</th></tr></thead>
+    <thead><tr><th>PAIR</th><th>PRICE</th><th>24H %</th><th>RSI</th><th>EMA TREND</th><th>MACD</th><th>AI SCORE</th><th>STRATEGY CONSENSUS</th><th>SIGNAL</th><th>ACTION</th><th>WHY THIS RESULT?</th></tr></thead>
     <tbody id="markets"><tr><td colspan="9">Press SCAN MARKET to start.</td></tr></tbody>
   </table>
   </div>
@@ -872,10 +872,39 @@ function analyse(symbol,ticker,candles){
   if(macd>sig)bull+=25;else bear+=25;
   if(last>e21.at(-1))bull+=15;else bear+=15;
   if(volumeOk){if(bull>bear)bull+=5;else if(bear>bull)bear+=5}
-  let side='WAIT',score=Math.max(bull,bear);
-  if(bull>=70&&bull>bear)side='CALL';
-  if(bear>=70&&bear>bull)side='PUT';
-  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side};
+  const votes=[];
+  votes.push(trend==='BULL'?'CALL':'PUT');
+  if(r>=52&&r<=70)votes.push('CALL');
+  else if(r<=48&&r>=30)votes.push('PUT');
+  votes.push(macd>sig?'CALL':'PUT');
+
+  const recent=closes.slice(-20);
+  const basis=recent.reduce((a,b)=>a+b,0)/recent.length;
+  votes.push(last>=basis?'CALL':'PUT');
+
+  let vwapPV=0,vwapVolume=0;
+  for(let i=candles.length-20;i<candles.length;i++){
+    const typical=(Number(candles[i][2])+Number(candles[i][3])+Number(candles[i][4]))/3;
+    const volume=Number(candles[i][5])||0;
+    vwapPV+=typical*volume;
+    vwapVolume+=volume;
+  }
+  if(vwapVolume>0)votes.push(last>=vwapPV/vwapVolume?'CALL':'PUT');
+
+  const consensusCall=votes.filter(v=>v==='CALL').length;
+  const consensusPut=votes.filter(v=>v==='PUT').length;
+  const consensusTotal=votes.length;
+  const consensusPass=Math.max(consensusCall,consensusPut)>=3;
+  const score=Math.max(bull,bear);
+  let baseSide='WAIT';
+  if(bull>=70&&bull>bear)baseSide='CALL';
+  if(bear>=70&&bear>bull)baseSide='PUT';
+
+  const consensusBlocked=baseSide!=='WAIT'&&
+    !(consensusPass&&((baseSide==='CALL'&&consensusCall>consensusPut)||
+                      (baseSide==='PUT'&&consensusPut>consensusCall)));
+  const side=consensusBlocked?'WAIT':baseSide;
+  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked};
 }
 async function getJSON(url){
   const response=await fetch(url);
@@ -918,7 +947,8 @@ function renderMarkets(){
     const momentumText=x.rsi>=52&&x.rsi<=70?'RSI supports bullish momentum.':x.rsi<=48&&x.rsi>=30?'RSI supports bearish momentum.':'RSI is outside the preferred momentum zone.';
     const macdText=x.macd>0?'MACD is above its signal line (bullish confirmation).':x.macd<0?'MACD is below its signal line (bearish confirmation).':'MACD confirmation is neutral.';
     const volumeText=x.volumeOk?'Current volume is at or above its recent average.':'Current volume is below its recent average; no volume bonus.';
-    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.side==='WAIT'?'WAIT: directional score did not reach 70 with a clear advantage.':x.side+' selected: directional score reached at least 70 and exceeded the opposite side.';
+    const strategyVotes=x.consensusCall+'/'+x.consensusTotal+' CALL · '+x.consensusPut+'/'+x.consensusTotal+' PUT';
+    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.consensusBlocked?'Strategy consensus rejected the directional setup: fewer than 3 aligned confirmations or opposing votes.':x.side==='WAIT'?'WAIT: score or strategy consensus did not confirm a direction.':x.side+' selected: score threshold and at least 3 aligned strategy confirmations passed.';
     return `<tr>
       <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
       <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
@@ -926,6 +956,7 @@ function renderMarkets(){
       <td class="${x.trend==='BULL'?'green':'red'}">${x.trend}</td>
       <td class="${x.macd>=0?'green':'red'}">${Number.isFinite(x.macd)?x.macd.toPrecision(4):'—'}</td>
       <td>${x.score}/100</td>
+      <td>${strategyVotes}</td>
       <td class="signal ${x.side==='CALL'?'green':x.side==='PUT'?'red':''}">${x.side}</td>
       <td>${x.side==='WAIT'?'—':`<button onclick="openTrade(${i})">DEMO ${x.side}</button>`}</td>
       <td><details class="atbp-signal-explain"><summary>Why ${x.side}?</summary>
@@ -934,11 +965,12 @@ function renderMarkets(){
         <div><b>RSI ${x.rsi.toFixed(1)}:</b> ${momentumText}</div>
         <div><b>MACD:</b> ${macdText}</div>
         <div><b>Volume:</b> ${volumeText}</div>
+        <div><b>Strategy consensus:</b> ${strategyVotes}. At least 3 aligned confirmations are required.</div>
         <div><b>Score:</b> ${x.score}/100 technical-rule score, not a win probability.</div>
         ${x.aiLearningBlocked?`<div><b>Learning:</b> ${x.aiLearningSamples} verified outcomes · ${x.aiLearningRate.toFixed(1)}% historical wins · WAIT filter active.</div>`:''}
       </details></td>
     </tr>`;
-  }).join('')||'<tr><td colspan="10">No market data.</td></tr>';
+  }).join('')||'<tr><td colspan="11">No market data.</td></tr>';
 }
 let paper=JSON.parse(localStorage.getItem('atbp_paper')||'null')||{balance:10000,trades:[]};
 paper.balance=Number(paper.balance)||10000;
