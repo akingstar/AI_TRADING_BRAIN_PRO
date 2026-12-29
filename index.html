@@ -3952,6 +3952,11 @@ scan();
   <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
   <tbody id="outcomeTimeframes"></tbody>
  </table></div>
+ <h4>CALL vs PUT Direction Results</h4>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Direction</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
+  <tbody id="outcomeDirections"></tbody>
+ </table></div>
  <h4>Asset-wise Historical Performance</h4>
  <div class="tablewrap"><table>
   <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
@@ -3991,6 +3996,7 @@ scan();
     `<tr><td>${esc(k)}</td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td>${grade?"":`<td>${esc(v.draws)}</td>`}<td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
    ).join("")||`<tr><td colspan="${grade?8:9}">No evaluated records yet.</td></tr>`;
    $("outcomeTimeframes").innerHTML=render(d.by_timeframe);
+   $("outcomeDirections").innerHTML=render(d.by_direction);
    const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
    const assetRows=obj=>ranked(obj).map(([k,v])=>
     `<tr><td><b>${esc(k)}</b></td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td><td>${esc(v.draws)}</td><td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`

@@ -220,6 +220,10 @@ for item in completed:
 
 by_asset = {key: summarize(rows) for key, rows in asset_groups.items()}
 by_asset_timeframe = {key: summarize(rows) for key, rows in asset_tf_groups.items()}
+direction_groups = {}
+for item in completed:
+    direction_groups.setdefault(str(item.get("direction", "UNKNOWN")), []).append(item)
+by_direction = {key: summarize(rows) for key, rows in direction_groups.items()}
 
 report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -241,6 +245,7 @@ report = {
     "by_grade": by_grade,
     "by_asset": by_asset,
     "by_asset_timeframe": by_asset_timeframe,
+    "by_direction": by_direction,
     "records": records
 }
 save(HISTORY, report)
