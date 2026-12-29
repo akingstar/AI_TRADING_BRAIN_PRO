@@ -180,6 +180,27 @@ footer{border-top:1px solid #253750;margin-top:30px}
   line-height:1.6;
   white-space:normal;
 }
+
+/* ATBP_PRO_TERMINAL_V2 */
+:root{--bg:#080e18;--panel:#101b2b;--panel2:#142238;--line:#293b54;--muted:#94a6bf;--text:#edf3fc;--green:#27d6a0;--red:#ff6b80}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
+main{max-width:1540px;padding:20px clamp(10px,2vw,28px) 42px}
+main>.top{padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:15px;margin-bottom:15px}
+h1{font-size:clamp(23px,3vw,32px)}
+.card,section.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:0 7px 22px #0002;padding:clamp(13px,1.8vw,20px);margin:12px 0}
+.grid{gap:10px}.grid>.card{background:var(--panel2);border:1px solid #263b55;border-radius:10px}
+.metric{font-size:clamp(19px,2vw,25px);font-weight:750}
+button,select,input,textarea{border-radius:8px;min-height:39px}
+.tablewrap{border:1px solid var(--line);border-radius:9px}
+th{background:#142238;color:#a9bad0;font-size:10px}
+td{font-size:12px}
+tbody tr:hover{background:#ffffff08}
+#aiPerformanceHub{border-color:#365273;background:#101c2d}
+#aiPerformanceHub .metric{padding:12px;background:#14243a;border:1px solid #293f5b;border-radius:9px}
+#aiPerformanceHub .atbp-hub-note{padding:11px 13px;background:#0d1828;border:1px solid #2b4059;border-radius:9px;color:#b6c6d9;font-size:12px;line-height:1.6}
+#aiPerformanceHub h4{margin:17px 0 8px;font-size:13px}
+@media(max-width:700px){main{padding:11px 8px 28px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}#aiPerformanceHub .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{font-size:19px}}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -444,6 +465,24 @@ document.addEventListener("DOMContentLoaded",()=>{
     <tbody id="markets"><tr><td colspan="9">Press SCAN MARKET to start.</td></tr></tbody>
   </table>
   </div>
+</section>
+
+<section class="card" id="aiPerformanceHub">
+ <div class="top"><div><h3>AI Performance & Learning</h3><div class="small">Verified completed signal outcomes</div></div><b id="aiLearningState">WARMING UP</b></div>
+ <div class="grid">
+  <div class="metric"><span>Overall Win Rate</span><b id="aiOverallWinRate">—</b></div>
+  <div class="metric"><span>Verified Trades</span><b id="aiVerifiedCount">0</b></div>
+  <div class="metric"><span>Wins / Losses</span><b id="aiWinLoss">0 / 0</b></div>
+  <div class="metric"><span>Pending</span><b id="aiPendingCount">0</b></div>
+  <div class="metric"><span>Assets Evaluated</span><b id="aiAssetCount">0</b></div>
+  <div class="metric"><span>Learning Profiles</span><b id="aiProfileCount">0</b></div>
+ </div>
+ <div class="atbp-hub-note" id="aiLearningNote">PASS and FAIL outcomes are counted. Pending, DRAW and unverified records are excluded.</div>
+ <h4>Asset-wise performance</h4>
+ <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Samples</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiAssetRows"><tr><td colspan="5">Waiting for verified outcomes.</td></tr></tbody></table></div>
+ <h4>Learning profiles</h4>
+ <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Timeframe</th><th>Direction</th><th>Samples</th><th>Win Rate</th><th>Decision</th></tr></thead><tbody id="aiLearningRows"><tr><td colspan="6">Collecting outcomes.</td></tr></tbody></table></div>
+ <p class="small">Win rate = PASS ÷ (PASS + FAIL). Historical performance is not a future guarantee.</p>
 </section>
 
 <section class="card">
@@ -850,7 +889,7 @@ async function scan(){
         return analyse(t.symbol,t,candles);
       }catch(e){return null}
     }));
-    results=data.filter(Boolean).sort((a,b)=>b.score-a.score);
+    results=data.filter(Boolean).map(x=>applyAdaptiveLearning(x,tf)).sort((a,b)=>b.score-a.score);
     renderMarkets();
     checkSignalAlerts();
     $('scanned').textContent=results.length;
@@ -873,7 +912,7 @@ function renderMarkets(){
     const momentumText=x.rsi>=52&&x.rsi<=70?'RSI supports bullish momentum.':x.rsi<=48&&x.rsi>=30?'RSI supports bearish momentum.':'RSI is outside the preferred momentum zone.';
     const macdText=x.macd>0?'MACD is above its signal line (bullish confirmation).':x.macd<0?'MACD is below its signal line (bearish confirmation).':'MACD confirmation is neutral.';
     const volumeText=x.volumeOk?'Current volume is at or above its recent average.':'Current volume is below its recent average; no volume bonus.';
-    const decisionText=x.side==='WAIT'?'WAIT: directional score did not reach 70 with a clear advantage.':x.side+' selected: directional score reached at least 70 and exceeded the opposite side.';
+    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.side==='WAIT'?'WAIT: directional score did not reach 70 with a clear advantage.':x.side+' selected: directional score reached at least 70 and exceeded the opposite side.';
     return `<tr>
       <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
       <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
@@ -890,6 +929,7 @@ function renderMarkets(){
         <div><b>MACD:</b> ${macdText}</div>
         <div><b>Volume:</b> ${volumeText}</div>
         <div><b>Score:</b> ${x.score}/100 technical-rule score, not a win probability.</div>
+        ${x.aiLearningBlocked?`<div><b>Learning:</b> ${x.aiLearningSamples} verified outcomes · ${x.aiLearningRate.toFixed(1)}% historical wins · WAIT filter active.</div>`:''}
       </details></td>
     </tr>`;
   }).join('')||'<tr><td colspan="10">No market data.</td></tr>';
@@ -1337,6 +1377,62 @@ function renderSignalJournal(){
       <td class="${Number(x.movePct)>=0?'green':'red'}">${move}</td>
     </tr>`;
   }).join('')||'<tr><td colspan="10">No signals saved yet.</td></tr>';
+  renderAiLearningDashboard();
+}
+
+
+function adaptiveProfile(symbol,tf,side){
+  const rows=signalJournal.filter(x=>x.symbol===symbol&&x.timeframe===tf&&(x.rawSide||x.side)===side&&(x.outcome==='PASS'||x.outcome==='FAIL'));
+  const wins=rows.filter(x=>x.outcome==='PASS').length;
+  return {samples:rows.length,wins,rate:rows.length?wins/rows.length*100:0};
+}
+
+function applyAdaptiveLearning(row,tf){
+  if(row.side!=='CALL'&&row.side!=='PUT')return row;
+  const p=adaptiveProfile(row.symbol,tf,row.side);
+  if(p.samples>=20&&p.rate<40)return {...row,rawSide:row.side,side:'WAIT',aiLearningBlocked:true,aiLearningSamples:p.samples,aiLearningRate:p.rate};
+  return {...row,rawSide:row.side};
+}
+
+function renderAiLearningDashboard(){
+  const el=id=>document.getElementById(id);
+  if(!el('aiPerformanceHub'))return;
+  const done=signalJournal.filter(x=>x.outcome==='PASS'||x.outcome==='FAIL');
+  const wins=done.filter(x=>x.outcome==='PASS').length;
+  const losses=done.length-wins;
+  const pending=signalJournal.filter(x=>x.outcome==='PENDING').length;
+  const assets=new Map(),profiles=new Map();
+
+  for(const x of done){
+    const a=assets.get(x.symbol)||{wins:0,losses:0};
+    if(x.outcome==='PASS')a.wins++;else a.losses++;
+    assets.set(x.symbol,a);
+    const side=x.rawSide||x.side,key=[x.symbol,x.timeframe,side].join('|');
+    const g=profiles.get(key)||{symbol:x.symbol,tf:x.timeframe,side,wins:0,losses:0};
+    if(x.outcome==='PASS')g.wins++;else g.losses++;
+    profiles.set(key,g);
+  }
+
+  const mature=[...profiles.values()].filter(x=>x.wins+x.losses>=20);
+  const weak=mature.filter(x=>x.wins/(x.wins+x.losses)<40);
+  el('aiOverallWinRate').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';
+  el('aiVerifiedCount').textContent=done.length;
+  el('aiWinLoss').textContent=wins+' / '+losses;
+  el('aiPendingCount').textContent=pending;
+  el('aiAssetCount').textContent=assets.size;
+  el('aiProfileCount').textContent=mature.length;
+  el('aiLearningState').textContent=done.length>=20?'LEARNING ACTIVE':'WARMING UP';
+  el('aiLearningNote').textContent=done.length<20?'Collecting verified outcomes. Filtering starts after 20 completed results for the same asset, timeframe and direction, only when win rate is below 40%.':'Learning from '+done.length+' completed outcomes. '+weak.length+' mature profiles meet the low-performance filter. This is rule-based historical learning.';
+
+  el('aiAssetRows').innerHTML=[...assets.entries()].sort((a,b)=>(b[1].wins+b[1].losses)-(a[1].wins+a[1].losses)).slice(0,30).map(([symbol,a])=>{
+    const n=a.wins+a.losses;
+    return `<tr><td>${symbol}</td><td>${n}</td><td class="green">${a.wins}</td><td class="red">${a.losses}</td><td>${(a.wins/n*100).toFixed(1)}%</td></tr>`;
+  }).join('')||'<tr><td colspan="5">No completed outcomes yet.</td></tr>';
+
+  el('aiLearningRows').innerHTML=[...profiles.values()].sort((a,b)=>(b.wins+b.losses)-(a.wins+a.losses)).slice(0,30).map(x=>{
+    const n=x.wins+x.losses,wr=x.wins/n*100;
+    return `<tr><td>${x.symbol}</td><td>${x.tf}</td><td>${x.side}</td><td>${n}</td><td>${wr.toFixed(1)}%</td><td>${n<20?'COLLECTING':wr<40?'WAIT FILTER':'NO FILTER'}</td></tr>`;
+  }).join('')||'<tr><td colspan="6">No learning profiles yet.</td></tr>';
 }
 
 function checkSignalAlerts(){
@@ -1358,6 +1454,7 @@ function checkSignalAlerts(){
         symbol:x.symbol,
         timeframe:tf,
         side:x.side,
+        rawSide:x.rawSide||x.side,
         price:x.last,
         score:x.score,
         rsi:x.rsi,
