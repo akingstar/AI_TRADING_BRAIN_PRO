@@ -224,6 +224,21 @@ direction_groups = {}
 for item in completed:
     direction_groups.setdefault(str(item.get("direction", "UNKNOWN")), []).append(item)
 by_direction = {key: summarize(rows) for key, rows in direction_groups.items()}
+edge_groups = {}
+for item in completed:
+    key = "|".join((
+        str(item.get("symbol", "UNKNOWN")),
+        str(item.get("timeframe", "UNKNOWN")),
+        str(item.get("direction", "UNKNOWN"))
+    ))
+    edge_groups.setdefault(key, []).append(item)
+by_asset_timeframe_direction = {
+    key: {
+        **summarize(rows),
+        "evidence_status": "SUPPORTED_SAMPLE" if len(rows) >= 10 else "INSUFFICIENT_SAMPLE"
+    }
+    for key, rows in edge_groups.items()
+}
 
 report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -246,6 +261,7 @@ report = {
     "by_asset": by_asset,
     "by_asset_timeframe": by_asset_timeframe,
     "by_direction": by_direction,
+    "by_asset_timeframe_direction": by_asset_timeframe_direction,
     "records": records
 }
 save(HISTORY, report)
