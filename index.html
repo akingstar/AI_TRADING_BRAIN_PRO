@@ -3513,5 +3513,38 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiWhaleIntelligence">
+ <h3>AI Whale & Large-Trade Intelligence</h3>
+ <div class="grid" id="whaleMetrics"></div>
+ <p id="whaleStatus">Loading large-trade activity…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Large trades</th><th>Large buys</th><th>Large sells</th><th>Imbalance</th><th>Activity</th></tr></thead>
+   <tbody id="whaleRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/whale_intelligence.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for cloud large-trade scan");
+   const d=await r.json(),s=d.summary||{};
+   const items=[["Analyzed",s.symbols_analyzed],["Buy dominant",s.large_buy_dominant],["Sell dominant",s.large_sell_dominant],["Mixed",s.mixed],["Errors",s.errors]];
+   el("whaleMetrics").innerHTML=items.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("whaleStatus").textContent="Updated: "+d.generated_at+" · Sample: last 1,000 aggregate trades per market";
+   el("whaleRows").innerHTML=(d.markets||[]).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.large_trade_count)}</td><td>${esc(x.large_buy_quote)}</td><td>${esc(x.large_sell_quote)}</td><td>${esc(x.large_trade_imbalance_pct)}%</td><td>${esc(x.status)}</td></tr>`
+   ).join("");
+  }catch(e){el("whaleStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
