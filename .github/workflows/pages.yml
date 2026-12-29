@@ -54,6 +54,7 @@ jobs:
           python scripts/build_exchange_consensus.py
           python scripts/build_liquidity_intelligence.py
           python scripts/build_whale_intelligence.py
+          python scripts/build_market_anomaly_engine.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py
 
