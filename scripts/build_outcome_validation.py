@@ -259,10 +259,12 @@ independent_records.sort(key=lambda x: (
 edge_groups = {}
 for item in independent_records:
     direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
-    if direction in ("BULLISH", "BUY"):
+    if direction in ("BULLISH", "BUY", "LONG"):
         direction = "CALL"
-    elif direction in ("BEARISH", "SELL"):
+    elif direction in ("BEARISH", "SELL", "SHORT"):
         direction = "PUT"
+    if direction not in ("CALL", "PUT"):
+        continue
     key = "|".join((
         str(item.get("symbol", "UNKNOWN")),
         str(item.get("timeframe", "UNKNOWN")),
