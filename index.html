@@ -3438,5 +3438,47 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiExchangeConsensus">
+ <h3>AI Multi-Exchange Price Consensus</h3>
+ <div class="grid" id="exchangeConsensusMetrics"></div>
+ <p id="exchangeConsensusStatus">Loading exchange data…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Binance</th><th>Bybit</th><th>Difference (bps)</th><th>Status</th></tr></thead>
+   <tbody id="exchangeConsensusRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+/* AI_EXCHANGE_CONSENSUS */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/exchange_consensus.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for cloud exchange scan");
+   const d=await r.json(),s=d.summary||{},h=d.health||{};
+   const metrics=[
+    ["Compared",d.symbols_compared],
+    ["Aligned",s.aligned],
+    ["Moderate",s.moderate_divergence],
+    ["High divergence",s.high_divergence],
+    ["Insufficient data",s.insufficient_data]
+   ];
+   el("exchangeConsensusMetrics").innerHTML=metrics.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("exchangeConsensusStatus").textContent=
+    "Updated: "+d.generated_at+" · Binance: "+(h.binance?.available?"Online":"Unavailable")+
+    " · Bybit: "+(h.bybit?.available?"Online":"Unavailable");
+   el("exchangeConsensusRows").innerHTML=(d.comparisons||[]).slice(0,100).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.binance)}</td><td>${esc(x.bybit)}</td><td>${esc(x.divergence_bps)}</td><td>${esc(x.status)}</td></tr>`
+   ).join("");
+  }catch(e){el("exchangeConsensusStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
