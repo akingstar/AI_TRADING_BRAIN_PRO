@@ -471,3 +471,109 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# AI_BRAIN_ADVANCED_MARKET_INTELLIGENCE
+def ai_brain_market_intelligence(candles):
+    """Return transparent, deterministic market context from OHLCV candles."""
+    try:
+        if not isinstance(candles, (list, tuple)) or len(candles) < 30:
+            return {"available": False, "reason": "insufficient_candles"}
+
+        def value(c, key, index):
+            if isinstance(c, dict):
+                return float(c[key])
+            return float(c[index])
+
+        high = [value(c, "high", 2) for c in candles]
+        low = [value(c, "low", 3) for c in candles]
+        close = [value(c, "close", 4) for c in candles]
+        volume = [value(c, "volume", 5) for c in candles]
+
+        if any(not all(map(lambda x: x == x and abs(x) != float("inf"), row))
+               for row in (high, low, close, volume)):
+            return {"available": False, "reason": "invalid_ohlcv"}
+
+        if any(x <= 0 for x in close) or any(h < l for h, l in zip(high, low)):
+            return {"available": False, "reason": "invalid_ohlc_values"}
+
+        tr = []
+        for i in range(1, len(close)):
+            tr.append(max(
+                high[i] - low[i],
+                abs(high[i] - close[i-1]),
+                abs(low[i] - close[i-1])
+            ))
+
+        atr_period = 14
+        atr = sum(tr[-atr_period:]) / min(atr_period, len(tr))
+        last = close[-1]
+        atr_pct = atr / last * 100 if last else 0
+
+        def mean(values):
+            return sum(values) / len(values) if values else 0
+
+        def ema(values, period):
+            alpha = 2 / (period + 1)
+            result = values[0]
+            for x in values[1:]:
+                result = alpha * x + (1 - alpha) * result
+            return result
+
+        ema20 = ema(close[-min(len(close), 100):], 20)
+        ema50 = ema(close[-min(len(close), 200):], 50)
+
+        changes = [
+            (close[i] / close[i-1] - 1) * 100
+            for i in range(1, len(close))
+        ]
+        returns = changes[-20:]
+        realized_vol = (
+            mean([(x - mean(returns)) ** 2 for x in returns]) ** 0.5
+            if returns else 0
+        )
+
+        avg_volume = mean(volume[-20:])
+        volume_ratio = volume[-1] / avg_volume if avg_volume > 0 else None
+
+        direction = (
+            "BULLISH" if last > ema20 > ema50 else
+            "BEARISH" if last < ema20 < ema50 else
+            "MIXED"
+        )
+
+        efficiency_period = min(20, len(close) - 1)
+        net_move = abs(close[-1] - close[-1-efficiency_period])
+        path_move = sum(
+            abs(close[i] - close[i-1])
+            for i in range(len(close)-efficiency_period, len(close))
+        )
+        efficiency = net_move / path_move if path_move else 0
+
+        regime = (
+            "HIGH_VOLATILITY" if atr_pct >= 2.5 else
+            "LOW_VOLATILITY" if atr_pct <= 0.5 else
+            "NORMAL_VOLATILITY"
+        )
+
+        return {
+            "available": True,
+            "trend": direction,
+            "regime": regime,
+            "atr": round(atr, 10),
+            "atr_pct": round(atr_pct, 4),
+            "realized_volatility_pct": round(realized_vol, 4),
+            "trend_efficiency": round(efficiency, 4),
+            "volume_ratio": round(volume_ratio, 4) if volume_ratio is not None else None,
+            "ema20": round(ema20, 10),
+            "ema50": round(ema50, 10),
+            "risk_reference": {
+                "long_stop": round(last - 1.5 * atr, 10),
+                "long_target": round(last + 2.0 * atr, 10),
+                "short_stop": round(last + 1.5 * atr, 10),
+                "short_target": round(last - 2.0 * atr, 10)
+            },
+            "method": "EMA20_EMA50_ATR14_REALIZED_VOL20"
+        }
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return {"available": False, "reason": "calculation_error"}
