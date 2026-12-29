@@ -65,6 +65,28 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>AI Signal Journal</h3>
+    <div class="controls">
+      <button onclick="exportSignalJournal()">EXPORT JOURNAL CSV</button>
+      <button onclick="clearSignalJournal()">CLEAR JOURNAL</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="muted">Saved signals</div><div class="metric" id="journalCount">0</div></div>
+    <div class="card"><div class="muted">CALL signals</div><div class="metric green" id="journalCalls">0</div></div>
+    <div class="card"><div class="muted">PUT signals</div><div class="metric red" id="journalPuts">0</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>TIME</th><th>PAIR</th><th>TIMEFRAME</th><th>SIGNAL</th><th>PRICE</th><th>SCORE</th><th>RSI</th></tr></thead>
+      <tbody id="journalRows"><tr><td colspan="7">No signals saved yet.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="small">Signal records are saved in this browser on this device. They are not verified trade outcomes.</p>
+</section>
+
+<section class="card">
   <div class="top"><h3>Paper Trading</h3><span class="pill">DEMO ONLY</span></div>
   <div class="controls">
     <select id="tradeSize"><option value="50">$50</option><option value="100" selected>$100</option><option value="250">$250</option><option value="500">$500</option></select>
@@ -512,22 +534,105 @@ async function enableAlerts(){
   alert(permission==='granted'?'Signal alerts enabled.':'Notification permission was not granted.');
 }
 
+
+let signalJournal=[];
+try{
+  const stored=JSON.parse(localStorage.getItem('atbp_signal_journal')||'[]');
+  if(Array.isArray(stored))signalJournal=stored;
+}catch(e){signalJournal=[]}
+
+function saveSignalJournal(){
+  signalJournal=signalJournal.slice(0,1000);
+  localStorage.setItem('atbp_signal_journal',JSON.stringify(signalJournal));
+  renderSignalJournal();
+}
+
+function renderSignalJournal(){
+  const calls=signalJournal.filter(x=>x.side==='CALL').length;
+  const puts=signalJournal.filter(x=>x.side==='PUT').length;
+  $('journalCount').textContent=signalJournal.length;
+  $('journalCalls').textContent=calls;
+  $('journalPuts').textContent=puts;
+
+  $('journalRows').innerHTML=signalJournal.slice(0,100).map(x=>`
+    <tr>
+      <td>${new Date(x.time).toLocaleString()}</td>
+      <td><b>${x.symbol}</b></td>
+      <td>${x.timeframe}</td>
+      <td class="${x.side==='CALL'?'green':'red'}">${x.side}</td>
+      <td>${price(x.price)}</td>
+      <td>${x.score}/100</td>
+      <td>${Number(x.rsi).toFixed(1)}</td>
+    </tr>`).join('')||'<tr><td colspan="7">No signals saved yet.</td></tr>';
+}
+
 function checkSignalAlerts(){
-  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const tf=$('timeframe').value;
+  const durations={ '1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'1d':86400000 };
+  const bucket=Math.floor(Date.now()/(durations[tf]||900000));
+
   for(const x of results){
     if(x.side==='WAIT')continue;
-    const key=$('timeframe').value+':'+x.symbol+':'+x.side;
+
+    const key=tf+':'+x.symbol+':'+x.side+':'+bucket;
     if(alertedSignals.has(key))continue;
     alertedSignals.add(key);
-    try{
-      new Notification('AI Trading Brain · '+x.side,{
-        body:x.symbol+' | Score '+x.score+'/100 | RSI '+x.rsi.toFixed(1),
-        tag:key
+
+    if(!signalJournal.some(item=>item.key===key)){
+      signalJournal.unshift({
+        key,
+        time:Date.now(),
+        symbol:x.symbol,
+        timeframe:tf,
+        side:x.side,
+        price:x.last,
+        score:x.score,
+        rsi:x.rsi
       });
-    }catch(e){}
+    }
+
+    if('Notification' in window&&Notification.permission==='granted'){
+      try{
+        new Notification('AI Trading Brain · '+x.side,{
+          body:x.symbol+' | Score '+x.score+'/100 | RSI '+x.rsi.toFixed(1),
+          tag:key
+        });
+      }catch(e){}
+    }
   }
-  if(alertedSignals.size>300)alertedSignals=new Set([...alertedSignals].slice(-150));
+  saveSignalJournal();
+  if(alertedSignals.size>500)alertedSignals=new Set([...alertedSignals].slice(-250));
 }
+
+function exportSignalJournal(){
+  if(!signalJournal.length){alert('No journal records to export.');return}
+  const columns=['time','symbol','timeframe','side','price','score','rsi'];
+  const rows=[columns.join(',')];
+  for(const item of signalJournal){
+    rows.push(columns.map(k=>{
+      const value=k==='time'?new Date(item[k]).toISOString():item[k];
+      return '"'+String(value??'').replace(/"/g,'""')+'"';
+    }).join(','));
+  }
+  const blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='ai-signal-journal.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function clearSignalJournal(){
+  if(!confirm('Delete all saved signal journal records?'))return;
+  signalJournal=[];
+  alertedSignals.clear();
+  saveSignalJournal();
+}
+
+renderSignalJournal();
 
 $('timeframe').addEventListener('change',scan);
 $('limit').addEventListener('change',scan);
