@@ -201,6 +201,16 @@ tbody tr:hover{background:#ffffff08}
 #aiPerformanceHub h4{margin:17px 0 8px;font-size:13px}
 @media(max-width:700px){main{padding:11px 8px 28px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}#aiPerformanceHub .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{font-size:19px}}
 
+
+/* ATBP WINNING INTELLIGENCE PROFESSIONAL UI */
+.atbp-quality-reject{margin-top:7px;padding:9px 11px;border:1px solid #a84c60;border-radius:9px;background:rgba(168,76,96,.10);color:#ff9aaa}
+.atbp-signal-explain{max-width:340px;padding:3px 0;font-size:12px;line-height:1.55}
+.atbp-signal-explain summary{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #304762;border-radius:8px;background:#122238;color:#a9ceff;font-weight:700}
+.atbp-signal-explain[open]{min-width:240px;padding:9px;border:1px solid #304762;border-radius:10px;background:#0d1929}
+#markets tr:hover{background:rgba(101,169,255,.045)}
+#markets td{vertical-align:middle}
+@media(max-width:650px){.atbp-signal-explain{max-width:240px}.atbp-signal-explain[open]{min-width:190px}}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -856,6 +866,50 @@ function rsi(values,period=14){
   if(losses===0)return 100;
   return 100-100/(1+(gains/period)/(losses/period));
 }
+
+function detectRepeatPattern(candles,side){
+  const closes=candles.map(x=>Number(x[4]));
+  const n=closes.length;
+  if(n<35)return {label:'INSUFFICIENT HISTORY',samples:0,wins:0,rate:0,similarity:0};
+  const current=[];
+  for(let i=n-6;i<n-1;i++){
+    if(!closes[i]||!closes[i+1])return {label:'INVALID DATA',samples:0,wins:0,rate:0,similarity:0};
+    current.push((closes[i+1]-closes[i])/closes[i]*100);
+  }
+  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const cm=mean(current);
+  const cd=Math.sqrt(current.reduce((a,x)=>a+(x-cm)**2,0));
+  if(cd<1e-9)return {label:'FLAT FORMATION',samples:0,wins:0,rate:0,similarity:0};
+  const matches=[];
+  for(let j=8;j+8<n-1;j+=3){
+    const seq=[];
+    for(let k=j;k<j+5;k++){
+      if(!closes[k]||!closes[k+1])break;
+      seq.push((closes[k+1]-closes[k])/closes[k]*100);
+    }
+    if(seq.length!==5)continue;
+    const sm=mean(seq);
+    const sd=Math.sqrt(seq.reduce((a,x)=>a+(x-sm)**2,0));
+    if(sd<1e-9)continue;
+    let cov=0;
+    for(let k=0;k<5;k++)cov+=(current[k]-cm)*(seq[k]-sm);
+    const corr=cov/(cd*sd);
+    if(!Number.isFinite(corr)||corr<0.85)continue;
+    const future=(closes[j+8]-closes[j+5])/closes[j+5]*100;
+    if(!Number.isFinite(future))continue;
+    matches.push({corr,won:side==='CALL'?future>0:future<0});
+  }
+  matches.sort((a,b)=>b.corr-a.corr);
+  const selected=matches.slice(0,20);
+  const wins=selected.filter(x=>x.won).length;
+  const rate=selected.length?wins/selected.length*100:0;
+  const similarity=selected.length?mean(selected.map(x=>x.corr))*100:0;
+  return {
+    label:selected.length>=5?(rate>=60?'REPEATED · POSITIVE EDGE':rate<45?'REPEATED · NEGATIVE EDGE':'REPEATED · MIXED RESULTS'):'NO RELIABLE REPEAT',
+    samples:selected.length,wins,rate,similarity
+  };
+}
+
 function analyse(symbol,ticker,candles){
   if(!Array.isArray(candles)||candles.length<31)return null;
   candles=candles.slice(0,-1);
@@ -923,7 +977,8 @@ function analyse(symbol,ticker,candles){
     !(consensusPass&&((baseSide==='CALL'&&consensusCall>consensusPut)||
                       (baseSide==='PUT'&&consensusPut>consensusCall)));
   const side=consensusBlocked?'WAIT':baseSide;
-  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked,trendStrength,trendPass};
+  const pattern=detectRepeatPattern(candles,side==='WAIT'?'CALL':side);
+  return {symbol,last,change:Number(ticker.priceChangePercent),rsi:r,trend,macd:macd-sig,volumeOk,score,side,consensusCall,consensusPut,consensusTotal,consensusBlocked,trendStrength,trendPass,patternLabel:pattern.label,patternSamples:pattern.samples,patternWins:pattern.wins,patternRate:pattern.rate,patternSimilarity:pattern.similarity};
 }
 async function getJSON(url){
   const response=await fetch(url);
@@ -943,7 +998,7 @@ async function scan(){
         return analyse(t.symbol,t,candles);
       }catch(e){return null}
     }));
-    results=data.filter(Boolean).map(x=>applyAdaptiveLearning(x,tf)).sort((a,b)=>b.score-a.score);
+    results=data.filter(Boolean).map(x=>applyAdaptiveLearning(x,tf)).map(x=>applyEvidenceGate(x,tf)).sort((a,b)=>b.score-a.score);
     renderMarkets();
     checkSignalAlerts();
     $('scanned').textContent=results.length;
@@ -967,7 +1022,7 @@ function renderMarkets(){
     const macdText=x.macd>0?'MACD is above its signal line (bullish confirmation).':x.macd<0?'MACD is below its signal line (bearish confirmation).':'MACD confirmation is neutral.';
     const volumeText=x.volumeOk?'Current volume is at or above its recent average.':'Current volume is below its recent average; no volume bonus.';
     const strategyVotes=x.consensusCall+'/'+x.consensusTotal+' CALL · '+x.consensusPut+'/'+x.consensusTotal+' PUT';
-    const decisionText=x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.consensusBlocked?'Strategy consensus rejected the directional setup: fewer than 3 aligned confirmations or opposing votes.':x.side==='WAIT'&&!x.trendPass&&x.score>=70?'WAIT: EMA separation is weak versus ATR; market may be sideways.':x.side==='WAIT'?'WAIT: score or strategy consensus did not confirm a direction.':x.side+' selected: score threshold and at least 3 aligned strategy confirmations passed.';
+    const decisionText=x.qualityBlocked?'QUALITY FILTER: '+x.qualityReason+'. Setup held at WAIT.':x.aiLearningBlocked?'AI learning filter: '+x.aiLearningSamples+' verified samples show '+x.aiLearningRate.toFixed(1)+'% historical wins; setup held at WAIT.':x.consensusBlocked?'Strategy consensus rejected the directional setup: fewer than 3 aligned confirmations or opposing votes.':x.side==='WAIT'&&!x.trendPass&&x.score>=70?'WAIT: EMA separation is weak versus ATR; market may be sideways.':x.side==='WAIT'?'WAIT: score or strategy consensus did not confirm a direction.':x.side+' selected: score threshold and at least 3 aligned strategy confirmations passed.';
     return `<tr>
       <td><b>${x.symbol}</b></td><td>${price(x.last)}</td>
       <td class="${x.change>=0?'green':'red'}">${x.change.toFixed(2)}%</td>
@@ -984,7 +1039,10 @@ function renderMarkets(){
         <div><b>RSI ${x.rsi.toFixed(1)}:</b> ${momentumText}</div>
         <div><b>MACD:</b> ${macdText}</div>
         <div><b>Volume:</b> ${volumeText}</div>
-        <div><b>Strategy consensus:</b> ${strategyVotes}. At least 3 aligned confirmations are required.</div>
+        <div><b>Strategy consensus:</b> ${strategyVotes}. Winning filter requires at least 4 aligned confirmations.</div>
+        <div><b>Repeat chart pattern:</b> ${x.patternLabel} · ${x.patternSamples} similar historical formations · ${x.patternRate.toFixed(1)}% directional outcomes · ${x.patternSimilarity.toFixed(1)}% average similarity.</div>
+        <div><b>Historical evidence:</b> ${x.profileSamples||0} verified asset/timeframe/direction outcomes · ${(x.profileRate||0).toFixed(1)}% wins. At least 10 samples or 5 similar chart formations are needed to qualify.</div>
+        ${x.qualityBlocked?`<div class="atbp-quality-reject"><b>WAIT FILTER:</b> ${x.qualityReason}</div>`:''}
         <div><b>Score:</b> ${x.score}/100 technical-rule score, not a win probability.</div>
         ${x.aiLearningBlocked?`<div><b>Learning:</b> ${x.aiLearningSamples} verified outcomes · ${x.aiLearningRate.toFixed(1)}% historical wins · WAIT filter active.</div>`:''}
       </details></td>
@@ -1500,8 +1558,27 @@ function adaptiveProfile(symbol,tf,side){
 function applyAdaptiveLearning(row,tf){
   if(row.side!=='CALL'&&row.side!=='PUT')return row;
   const p=adaptiveProfile(row.symbol,tf,row.side);
-  if(p.samples>=10&&p.rate<40)return {...row,rawSide:row.side,side:'WAIT',aiLearningBlocked:true,aiLearningSamples:p.samples,aiLearningRate:p.rate};
+  if(p.samples>=10&&p.rate<55)return {...row,rawSide:row.side,side:'WAIT',aiLearningBlocked:true,aiLearningSamples:p.samples,aiLearningRate:p.rate};
   return {...row,rawSide:row.side};
+}
+
+function applyEvidenceGate(row,tf){
+  if(row.side!=='CALL'&&row.side!=='PUT')return row;
+  const profile=adaptiveProfile(row.symbol,tf,row.side);
+  const patternSamples=Number(row.patternSamples)||0;
+  const patternRate=Number(row.patternRate)||0;
+  const profileQualified=profile.samples>=10&&profile.rate>=55;
+  const patternQualified=patternSamples>=5&&patternRate>=60;
+  const reasons=[];
+  if(Number(row.score)<85)reasons.push('technical score below 85');
+  if(!row.trendPass)reasons.push('weak EMA/ATR trend');
+  if(!row.volumeOk)reasons.push('volume confirmation missing');
+  if(Math.max(row.consensusCall,row.consensusPut)<4)reasons.push('fewer than 4 strategy confirmations');
+  if(profile.samples>=10&&profile.rate<55)reasons.push('historical setup win rate below 55%');
+  if(patternSamples>=5&&patternRate<60)reasons.push('repeated pattern win rate below 60%');
+  if(!profileQualified&&!patternQualified)reasons.push('insufficient verified historical evidence');
+  if(reasons.length)return {...row,rawSide:row.side,side:'WAIT',qualityBlocked:true,qualityReason:reasons.join(' · '),profileSamples:profile.samples,profileRate:profile.rate};
+  return {...row,qualityBlocked:false,profileSamples:profile.samples,profileRate:profile.rate};
 }
 
 function renderAiLearningDashboard(){
