@@ -2111,5 +2111,94 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiDataVault">
+ <div class="top"><h3>AI Trading Brain — Data Vault</h3><b id="vaultStatus">LOCAL STORAGE</b></div>
+ <div class="grid">
+  <div class="metric"><span>App Data Keys</span><b id="vaultKeys">0</b></div>
+  <div class="metric"><span>Stored Data</span><b id="vaultSize">0 KB</b></div>
+  <div class="metric"><span>Last Backup</span><b id="vaultLast">Not recorded</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap;gap:10px">
+  <button type="button" id="vaultExport">Download Full Backup</button>
+  <button type="button" id="vaultImportBtn" class="secondary">Restore Backup</button>
+  <input type="file" id="vaultFile" accept=".json,application/json" hidden>
+  <button type="button" id="vaultRefresh" class="secondary">Refresh Storage Info</button>
+ </div>
+ <div id="vaultMessage" style="margin-top:12px">Backs up localStorage entries whose keys begin with atbp_.</div>
+ <p style="font-size:12px;opacity:.7">Backup stays on your device until you choose to store it elsewhere. Restore replaces matching atbp_ keys after confirmation. It does not recover browser data that was never backed up.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_DATA_VAULT */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const prefix="atbp_";
+ const collect=()=>{
+  const data={};
+  for(let i=0;i<localStorage.length;i++){
+   const k=localStorage.key(i);
+   if(k&&k.startsWith(prefix))data[k]=localStorage.getItem(k);
+  }
+  return data;
+ };
+ const bytes=o=>new Blob([JSON.stringify(o)]).size;
+ const download=(obj,name)=>{
+  const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+ };
+ const refresh=()=>{
+  const d=collect(),size=bytes(d);
+  $("vaultKeys").textContent=Object.keys(d).length;
+  $("vaultSize").textContent=(size/1024).toFixed(1)+" KB";
+  $("vaultLast").textContent=localStorage.getItem(prefix+"last_backup")||"Not recorded";
+ };
+ $("vaultExport").addEventListener("click",()=>{
+  try{
+   const data=collect();
+   const backup={format:"AI_TRADING_BRAIN_PRO_BACKUP",version:1,created_at:new Date().toISOString(),project:"AI_TRADING_BRAIN_PRO",storage:data};
+   download(backup,"AI_TRADING_BRAIN_BACKUP_"+new Date().toISOString().replace(/[:.]/g,"-")+".json");
+   localStorage.setItem(prefix+"last_backup",new Date().toLocaleString());
+   $("vaultStatus").textContent="BACKUP EXPORTED";
+   $("vaultMessage").textContent=Object.keys(data).length+" app data keys exported successfully.";
+   refresh();
+  }catch(e){$("vaultMessage").textContent="Backup failed: "+e.message;}
+ });
+ $("vaultImportBtn").addEventListener("click",()=>$("vaultFile").click());
+ $("vaultFile").addEventListener("change",async ev=>{
+  const file=ev.target.files&&ev.target.files[0];
+  ev.target.value="";
+  if(!file)return;
+  try{
+   if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB limit.");
+   const obj=JSON.parse(await file.text());
+   if(obj.format!=="AI_TRADING_BRAIN_PRO_BACKUP"||obj.version!==1||!obj.storage||typeof obj.storage!=="object"||Array.isArray(obj.storage))throw Error("Invalid or unsupported backup file.");
+   const entries=Object.entries(obj.storage);
+   if(entries.length>500)throw Error("Too many storage entries.");
+   for(const [k,v] of entries){
+    if(typeof k!=="string"||!k.startsWith(prefix)||typeof v!=="string"||v.length>2*1024*1024)throw Error("Backup contains an invalid storage entry.");
+   }
+   if(!confirm("Restore "+entries.length+" app data entries? Current matching keys will be replaced. A safety backup will be downloaded first."))return;
+   const current=collect();
+   download({format:"AI_TRADING_BRAIN_PRO_BACKUP",version:1,created_at:new Date().toISOString(),project:"AI_TRADING_BRAIN_PRO",storage:current},"AI_TRADING_BRAIN_PRE_RESTORE_"+Date.now()+".json");
+   for(const k of Object.keys(current))if(!(k in obj.storage))localStorage.removeItem(k);
+   for(const [k,v] of entries)localStorage.setItem(k,v);
+   localStorage.setItem(prefix+"last_backup",new Date().toLocaleString());
+   $("vaultStatus").textContent="RESTORE COMPLETE";
+   $("vaultMessage").textContent="Restored "+entries.length+" entries. Reload the page to refresh app modules.";
+   refresh();
+  }catch(e){
+   $("vaultStatus").textContent="RESTORE FAILED";
+   $("vaultMessage").textContent=e.message;
+  }
+ });
+ $("vaultRefresh").addEventListener("click",refresh);
+ refresh();
+})();
+</script>
+
 </body>
 </html>
