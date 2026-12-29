@@ -29,7 +29,10 @@ else:
 check("market_root_object", isinstance(market, dict))
 check("generated_at_present", bool(market.get("generated_at")))
 check("timeframes_object", isinstance(market.get("timeframes"), dict))
-check("confluence_object", isinstance(market.get("confluence"), dict))
+confluence = market.get("ai_confluence", market.get("confluence"))
+check("confluence_object", isinstance(confluence, dict))
+if isinstance(confluence, dict):
+    check("confluence_results_object", isinstance(confluence.get("results"), dict))
 
 for key in (
     "market_intelligence",
