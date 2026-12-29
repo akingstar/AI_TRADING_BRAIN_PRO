@@ -2200,5 +2200,117 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiStrategyOptimizer">
+ <div class="top"><h3>AI Strategy Optimizer Lab</h3><b id="optStatus">RESEARCH MODE</b></div>
+ <div class="grid">
+  <div class="metric"><span>Combinations</span><b id="optCombos">0</b></div>
+  <div class="metric"><span>Best OOS Return</span><b id="optReturn">—</b></div>
+  <div class="metric"><span>OOS Trades</span><b id="optTrades">0</b></div>
+  <div class="metric"><span>OOS Drawdown</span><b id="optDD">—</b></div>
+ </div>
+ <div class="controls" style="flex-wrap:wrap">
+  <label>Asset <input id="optAsset" value="BTCUSDT" maxlength="20"></label>
+  <label>Timeframe <select id="optTF"><option>5m</option><option>15m</option><option>1h</option><option>4h</option></select></label>
+  <label>History <select id="optLimit"><option value="300">300 candles</option><option value="500" selected>500 candles</option><option value="1000">1000 candles</option></select></label>
+  <button type="button" id="optRun">Run Optimization</button>
+ </div>
+ <div id="optMessage" style="margin:12px 0">Uses public historical Binance candles. Research only; no orders are placed.</div>
+ <div class="tablewrap"><table><thead><tr><th>Rank</th><th>EMA</th><th>RSI</th><th>SL / TP</th><th>OOS Return</th><th>Win Rate</th><th>Trades</th><th>DD</th></tr></thead><tbody id="optRows"><tr><td colspan="8">Awaiting optimization</td></tr></tbody></table></div>
+ <p style="font-size:12px;opacity:.7">Historical simulation only. Fees and estimated slippage are included. Small samples, regime changes and overfitting can make results unreliable.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_STRATEGY_OPTIMIZER */
+(()=>{
+ const $=id=>document.getElementById(id);
+ let busy=false;
+ const combinations=[];
+ for(const fast of [5,9,12])for(const slow of [21,26,34])
+  for(const low of [25,30,35])for(const high of [65,70,75])
+   for(const sl of [1,1.5])for(const tp of [1.5,2,3])
+    if(fast<slow)combinations.push({fast,slow,low,high,sl,tp});
+ const ema=(a,n)=>{
+  const k=2/(n+1),out=[];let v=a[0];
+  for(let i=0;i<a.length;i++){v=i===0?a[i]:a[i]*k+v*(1-k);out.push(v);}
+  return out;
+ };
+ const rsi=(a,n=14)=>{
+  const out=Array(a.length).fill(50);let g=0,l=0;
+  for(let i=1;i<=n&&i<a.length;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
+  g/=n;l/=n;
+  for(let i=n;i<a.length;i++){
+   if(i>n){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(0,d))/n;l=(l*(n-1)+Math.max(0,-d))/n;}
+   out[i]=l===0?100:100-100/(1+g/l);
+  }
+  return out;
+ };
+ function simulate(c,params){
+  const closes=c.map(x=>x.close),fast=ema(closes,params.fast),slow=ema(closes,params.slow),rv=rsi(closes);
+  let balance=10000,peak=balance,maxDD=0,position=null,wins=0,trades=0;
+  const fee=.001,slippage=.0005;
+  for(let i=Math.max(params.slow,15);i<c.length-1;i++){
+   const bar=c[i],next=c[i+1],price=bar.close;
+   if(position){
+    const stop=position.side===1?position.entry*(1-params.sl/100):position.entry*(1+params.sl/100);
+    const target=position.side===1?position.entry*(1+params.tp/100):position.entry*(1-params.tp/100);
+    let exit=null;
+    if(position.side===1){if(bar.low<=stop)exit=stop;else if(bar.high>=target)exit=target;}
+    else{if(bar.high>=stop)exit=stop;else if(bar.low<=target)exit=target;}
+    if(!exit&&i===c.length-2)exit=price;
+    if(exit!==null){
+     const gross=(exit-position.entry)/position.entry*position.side;
+     const net=gross-2*fee-2*slippage;
+     balance*=1+net;trades++;if(net>0)wins++;
+     position=null;
+    }
+   }else{
+    const signal=fast[i]>slow[i]&&rv[i]>=params.low?1:fast[i]<slow[i]&&rv[i]<=params.high?-1:0;
+    if(signal)position={side:signal,entry:next.open};
+   }
+   peak=Math.max(peak,balance);maxDD=Math.max(maxDD,(peak-balance)/peak*100);
+  }
+  if(position&&c.length>1){
+   const last=c[c.length-1].close;
+   const net=((last-position.entry)/position.entry)*position.side-2*fee-2*slippage;
+   balance*=1+net;trades++;if(net>0)wins++;
+  }
+  return {ret:(balance/10000-1)*100,trades,win:trades?wins/trades*100:0,dd:maxDD};
+ }
+ async function run(){
+  if(busy)return;
+  busy=true;$("optRun").disabled=true;$("optStatus").textContent="FETCHING";
+  try{
+   const symbol=$("optAsset").value.trim().toUpperCase();
+   const tf=$("optTF").value,limit=Number($("optLimit").value);
+   if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw Error("Enter a valid symbol such as BTCUSDT.");
+   const url="https://api.binance.com/api/v3/klines?symbol="+encodeURIComponent(symbol)+"&interval="+tf+"&limit="+limit;
+   const response=await fetch(url,{cache:"no-store"});
+   if(!response.ok)throw Error("Binance historical data unavailable ("+response.status+").");
+   const raw=await response.json();
+   if(!Array.isArray(raw)||raw.length<150)throw Error("Insufficient candle history.");
+   const candles=raw.map(x=>({open:+x[1],high:+x[2],low:+x[3],close:+x[4]}));
+   const split=Math.floor(candles.length*.7),train=candles.slice(0,split),test=candles.slice(Math.max(0,split-40));
+   const results=[];
+   for(const p of combinations){
+    const a=simulate(train,p),b=simulate(test,p);
+    if(b.trades>=3&&Number.isFinite(b.ret))results.push({...p,train:a,oos:b});
+   }
+   results.sort((a,b)=>(b.oos.ret-b.oos.dd*.35)-(a.oos.ret-a.oos.dd*.35));
+   const top=results.slice(0,15);
+   $("optCombos").textContent=combinations.length;
+   $("optReturn").textContent=top.length?top[0].oos.ret.toFixed(2)+"%":"—";
+   $("optTrades").textContent=top.length?top[0].oos.trades:0;
+   $("optDD").textContent=top.length?top[0].oos.dd.toFixed(2)+"%":"—";
+   $("optRows").innerHTML=top.map((x,i)=>`<tr><td>${i+1}</td><td>${x.fast}/${x.slow}</td><td>${x.low}/${x.high}</td><td>${x.sl}% / ${x.tp}%</td><td>${x.oos.ret.toFixed(2)}%</td><td>${x.oos.win.toFixed(1)}%</td><td>${x.oos.trades}</td><td>${x.oos.dd.toFixed(2)}%</td></tr>`).join("")||'<tr><td colspan="8">No configuration produced enough out-of-sample trades.</td></tr>';
+   $("optMessage").textContent=symbol+" · "+tf+" · "+candles.length+" candles · 70% train / 30% out-of-sample. Top settings are ranked by OOS return adjusted for drawdown.";
+   $("optStatus").textContent="COMPLETE";
+  }catch(e){
+   $("optStatus").textContent="ERROR";$("optMessage").textContent=e.message;
+  }finally{busy=false;$("optRun").disabled=false;}
+ }
+ $("optRun").addEventListener("click",run);
+})();
+</script>
+
 </body>
 </html>
