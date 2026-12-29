@@ -147,6 +147,23 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
   <p class="small" id="paperGuardInfo">New demo entries are blocked when a configured risk limit is reached. Existing demo positions remain open until manually closed.</p>
 </section>
 
+
+<section class="card" id="paperAnalytics">
+  <div class="top"><h3>Paper Performance Analytics</h3><button class="secondary" onclick="exportPaperAnalytics()">Export CSV</button></div>
+  <div class="grid">
+    <div class="metric"><span>Total Closed P/L</span><b id="paTotal">$0.00</b></div>
+    <div class="metric"><span>Win Rate</span><b id="paWin">0%</b></div>
+    <div class="metric"><span>Profit Factor</span><b id="paPF">0.00</b></div>
+    <div class="metric"><span>Closed Trades</span><b id="paCount">0</b></div>
+    <div class="metric"><span>Average Win</span><b id="paAvgWin">$0.00</b></div>
+    <div class="metric"><span>Average Loss</span><b id="paAvgLoss">$0.00</b></div>
+  </div>
+  <h4>Closed Trade History</h4>
+  <div class="tablewrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Stake</th><th>P/L</th><th>Result</th><th>Closed</th></tr></thead><tbody id="paRows"><tr><td colspan="6">No closed trades yet</td></tr></tbody></table></div>
+  <h4>Realized Equity Curve</h4>
+  <div style="height:220px"><canvas id="paEquity" style="width:100%;height:220px"></canvas></div>
+</section>
+
 <section class="card">
   <div class="top"><h3>Paper Trading</h3><span class="pill">DEMO ONLY</span></div>
   <div class="controls">
@@ -540,6 +557,7 @@ function savePaperRiskSettings(){
 }
 
 function renderPaperRisk(){
+ renderPaperAnalytics();
   if(!$('paperMaxPositions'))return;
   $('paperMaxPositions').value=String(paperRisk.maxPositions);
   $('paperMaxDailyLoss').value=String(paperRisk.maxDailyLoss);
@@ -950,6 +968,73 @@ renderSignalJournal();
 renderPaperRisk();
 
 
+
+
+function paperAnalyticsData(){
+ const closed=(paper?.trades||[]).filter(t=>String(t.status||'').toUpperCase()==='CLOSED');
+ const sorted=closed.slice().sort((a,b)=>new Date(a.closedAt||0)-new Date(b.closedAt||0));
+ const wins=closed.filter(t=>Number(t.pnl)>0);
+ const losses=closed.filter(t=>Number(t.pnl)<0);
+ const grossWin=wins.reduce((a,t)=>a+Number(t.pnl||0),0);
+ const grossLoss=Math.abs(losses.reduce((a,t)=>a+Number(t.pnl||0),0));
+ return {closed,sorted,wins,losses,grossWin,grossLoss,total:closed.reduce((a,t)=>a+Number(t.pnl||0),0)};
+}
+function renderPaperAnalytics(){
+ const d=paperAnalyticsData();
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ set('paTotal',money(d.total));
+ set('paWin',(d.closed.length?d.wins.length/d.closed.length*100:0).toFixed(1)+'%');
+ set('paPF',d.grossLoss?((d.grossWin/d.grossLoss).toFixed(2)):d.grossWin>0?'∞':'0.00');
+ set('paCount',String(d.closed.length));
+ set('paAvgWin',money(d.wins.length?d.grossWin/d.wins.length:0));
+ set('paAvgLoss',money(d.losses.length?d.grossLoss/d.losses.length:0));
+ const body=document.getElementById('paRows');
+ if(body){
+  body.innerHTML=d.sorted.slice().reverse().slice(0,50).map(t=>{
+   const pnl=Number(t.pnl||0);
+   const symbol=String(t.symbol||t.asset||'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+   const side=String(t.side||t.direction||'—').replace(/[&<>"]/g,'');
+   return `<tr><td>${symbol}</td><td>${side}</td><td>${money(Number(t.size||0))}</td><td>${money(pnl)}</td><td>${pnl>0?'WIN':pnl<0?'LOSS':'DRAW'}</td><td>${t.closedAt?new Date(t.closedAt).toLocaleString():'—'}</td></tr>`;
+  }).join('')||'<tr><td colspan="6">No closed trades yet</td></tr>';
+ }
+ drawPaperEquity(d.sorted);
+}
+function drawPaperEquity(trades){
+ const canvas=document.getElementById('paEquity');
+ if(!canvas)return;
+ const rect=canvas.getBoundingClientRect();
+ const w=Math.max(300,Math.floor(rect.width||600)),h=220,ratio=window.devicePixelRatio||1;
+ canvas.width=w*ratio;canvas.height=h*ratio;
+ const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
+ ctx.clearRect(0,0,w,h);
+ const values=[Number(paper?.initialBalance||10000)];
+ trades.forEach(t=>values.push(values[values.length-1]+Number(t.pnl||0)));
+ const min=Math.min(...values),max=Math.max(...values),range=max-min||1;
+ const pad=24;
+ ctx.strokeStyle='rgba(150,160,180,.35)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(pad,10);ctx.lineTo(pad,h-24);ctx.lineTo(w-8,h-24);ctx.stroke();
+ ctx.strokeStyle='#36c98f';ctx.lineWidth=2;ctx.beginPath();
+ values.forEach((v,i)=>{
+  const x=pad+(w-pad-12)*(values.length===1?0:i/(values.length-1));
+  const y=10+(h-36)*(1-(v-min)/range);
+  if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ });
+ ctx.stroke();
+ ctx.fillStyle='currentColor';ctx.font='11px sans-serif';
+ ctx.fillText(money(max),pad+4,13);ctx.fillText(money(min),pad+4,h-29);
+}
+function exportPaperAnalytics(){
+ const rows=[['Symbol','Side','Stake','PnL','Status','Closed At']];
+ (paper?.trades||[]).filter(t=>String(t.status||'').toUpperCase()==='CLOSED').forEach(t=>{
+  rows.push([t.symbol||t.asset||'',t.side||t.direction||'',Number(t.size||0),Number(t.pnl||0),t.status||'',t.closedAt||'']);
+ });
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='paper-trade-analytics.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+window.addEventListener('resize',()=>{if(document.getElementById('paperAnalytics'))renderPaperAnalytics();});
 
 let cloudHistory=[];
 
