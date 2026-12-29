@@ -142,7 +142,31 @@ def main():
     with open("data/market.json", "w") as file:
         json.dump(payload, file, separators=(",", ":"))
 
+    history_path = "data/history.json"
+    try:
+        with open(history_path) as file:
+            history = json.load(file)
+        if not isinstance(history, list):
+            history = []
+    except (FileNotFoundError, json.JSONDecodeError):
+        history = []
+
+    for timeframe, rows in output.items():
+        history.append({
+            "generated_at": payload["generated_at"],
+            "timeframe": timeframe,
+            "signals": rows
+        })
+
+    history = history[-2000:]
+
+    temporary = history_path + ".tmp"
+    with open(temporary, "w") as file:
+        json.dump(history, file, separators=(",", ":"))
+    os.replace(temporary, history_path)
+
     print("Cloud scan completed.")
+    print("Persistent history records:", len(history))
     print("Timeframes:", ", ".join(TIMEFRAMES))
     print("Markets per timeframe:", LIMIT)
     print("Errors:", len(errors))

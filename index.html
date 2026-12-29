@@ -177,6 +177,26 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>Persistent Cloud Signal History</h3>
+    <button onclick="exportCloudHistory()">EXPORT HISTORY CSV</button>
+  </div>
+  <p id="historyStatus">Loading archived cloud signals...</p>
+  <div class="grid">
+    <div><div class="muted">Archived scans</div><div class="metric" id="historyCount">--</div></div>
+    <div><div class="muted">CALL records</div><div class="metric green" id="historyCalls">--</div></div>
+    <div><div class="muted">PUT records</div><div class="metric red" id="historyPuts">--</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>TIME</th><th>TIMEFRAME</th><th>PAIR</th><th>SIGNAL</th><th>SCORE</th><th>PRICE</th></tr></thead>
+      <tbody id="historyRows"><tr><td colspan="6">Waiting for cloud archive.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="small">Historical signal snapshots are archived by scheduled GitHub cloud runs. They are not verified trade outcomes.</p>
+</section>
+
+<section class="card">
   <h3>Signal Engine</h3>
   <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
   <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
@@ -647,6 +667,69 @@ function clearSignalJournal(){
 
 renderSignalJournal();
 
+
+
+let cloudHistory=[];
+
+async function loadCloudHistory(){
+  try{
+    const response=await fetch('/AI_TRADING_BRAIN_PRO/data/history.json?t='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw Error('Archive will appear after the first successful cloud run.');
+    const data=await response.json();
+    if(!Array.isArray(data))throw Error('Invalid history archive.');
+    cloudHistory=data;
+
+    const records=data.flatMap(scan=>(scan.signals||[]).map(signal=>({
+      time:scan.generated_at,
+      timeframe:scan.timeframe,
+      ...signal
+    }))).reverse();
+
+    $('historyCount').textContent=data.length;
+    $('historyCalls').textContent=records.filter(x=>x.side==='CALL').length;
+    $('historyPuts').textContent=records.filter(x=>x.side==='PUT').length;
+    $('historyStatus').textContent='Cloud archive loaded · '+records.length+' signal snapshots.';
+
+    $('historyRows').innerHTML=records.slice(0,100).map(x=>`
+      <tr>
+        <td>${new Date(x.time).toLocaleString()}</td>
+        <td>${x.timeframe}</td>
+        <td>${x.symbol}</td>
+        <td class="${x.side==='CALL'?'green':x.side==='PUT'?'red':''}">${x.side}</td>
+        <td>${x.score}/100</td>
+        <td>${price(x.last)}</td>
+      </tr>`).join('')||'<tr><td colspan="6">No archived signals yet.</td></tr>';
+  }catch(e){
+    $('historyStatus').textContent=e.message;
+  }
+}
+
+function exportCloudHistory(){
+  if(!cloudHistory.length){
+    alert('Cloud history is not available yet.');
+    return;
+  }
+  const rows=[['generated_at','timeframe','symbol','side','score','price','rsi','trend','change']];
+  for(const scan of cloudHistory){
+    for(const x of scan.signals||[]){
+      rows.push([
+        scan.generated_at,scan.timeframe,x.symbol,x.side,x.score,
+        x.last,x.rsi,x.trend,x.change
+      ]);
+    }
+  }
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='ai-trading-cloud-history.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+loadCloudHistory();
+setInterval(loadCloudHistory,300000);
 
 async function loadCloudSignals(){
   try{
