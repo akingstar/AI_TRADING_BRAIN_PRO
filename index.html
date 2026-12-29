@@ -3334,5 +3334,34 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiCloudReliabilityBoard">
+ <h3>AI Cloud Scanner Reliability</h3>
+ <div class="grid" id="cloudReliabilityMetrics"></div>
+ <p id="cloudReliabilityStatus">Loading reliability report…</p>
+</section>
+<script>
+/* AI_CLOUD_RELIABILITY_BOARD */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/reliability.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Reliability report awaiting next scan");
+   const d=await r.json();
+   el("cloudReliabilityMetrics").innerHTML=[
+    ["Status",d.status],
+    ["Timeframes",d.timeframes_available],
+    ["Symbols",d.symbols_available],
+    ["Retry attempts",d.retry_policy.attempts]
+   ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("cloudReliabilityStatus").textContent="Last report: "+d.generated_at;
+  }catch(e){el("cloudReliabilityStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>

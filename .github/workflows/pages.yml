@@ -46,6 +46,7 @@ jobs:
           python scripts/enforce_capital_limits.py
           python scripts/build_signal_freshness.py
           python scripts/validate_market_release.py
+          python scripts/cloud_reliability_report.py
           python scripts/build_data_vault.py
           python scripts/build_portfolio_guard.py
           python scripts/build_signal_alerts.py

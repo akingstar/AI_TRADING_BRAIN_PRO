@@ -2,6 +2,58 @@ import json
 import os
 import time
 import urllib.request
+
+# AI_CLOUD_RELIABILITY_V1
+import time as _reliability_time
+import json as _reliability_json
+import urllib.error as _reliability_error
+
+def reliable_json_request(url, timeout=20, attempts=4):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "AI-Trading-Brain-Pro/1.0"}
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                payload = response.read()
+            return _reliability_json.loads(payload.decode("utf-8"))
+        except _reliability_error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in (418, 429, 500, 502, 503, 504):
+                raise
+            retry_after = exc.headers.get("Retry-After", "")
+            try:
+                delay = min(30, max(1, float(retry_after)))
+            except (ValueError, TypeError):
+                delay = min(20, 2 ** attempt)
+        except (
+            _reliability_error.URLError,
+            TimeoutError,
+            OSError,
+            _reliability_json.JSONDecodeError
+        ) as exc:
+            last_error = exc
+            delay = min(20, 2 ** attempt)
+        if attempt < attempts - 1:
+            _reliability_time.sleep(delay)
+    raise RuntimeError(
+        f"Market request failed after {attempts} attempts: {last_error}"
+    )
+
+def atomic_json_write(path, payload):
+    import os
+    from pathlib import Path
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        _reliability_json.dump(payload, handle, indent=2)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, target)
+
 from datetime import datetime, timezone, timedelta
 
 BASE = "https://api.binance.com/api/v3"
