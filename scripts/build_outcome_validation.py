@@ -115,12 +115,16 @@ def net_summary(rows):
     draws = sum(x.get("net_outcome") == "DRAW" for x in rows)
     decided = wins + losses
     values = [float(x.get("net_return_percent", 0)) for x in rows]
+    positive_total = sum(x for x in values if x > 0)
+    negative_total = abs(sum(x for x in values if x < 0))
+    profit_factor = round(positive_total / negative_total, 3) if negative_total else None
     return {
         "net_wins": wins,
         "net_losses": losses,
         "net_draws": draws,
         "net_accuracy_percent": round(wins / decided * 100, 2) if decided else None,
-        "average_net_return_percent": round(sum(values) / len(values), 5) if values else None
+        "average_net_return_percent": round(sum(values) / len(values), 5) if values else None,
+        "net_profit_factor": profit_factor
     }
 wins = sum(x.get("outcome") == "WIN" for x in completed)
 losses = sum(x.get("outcome") == "LOSS" for x in completed)

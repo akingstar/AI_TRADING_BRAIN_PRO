@@ -3934,26 +3934,26 @@ scan();
 
 <section class="card" id="aiOutcomeValidation">
  <div class="top"><h3>AI Historical Outcome Validation</h3><b id="outcomeStatus">CONNECTING</b></div>
- <p class="small atbp-feature-guide"><b>How to read:</b> Evaluated counts signals whose outcomes have been checked; Pending counts signals awaiting evaluation. Wins, Losses and Draws show historical directional outcomes. Accuracy is the historical win percentage of evaluated records, not a forecast. Compare timeframe and grade groups, and remember this validation excludes fees, spreads and slippage.</p>
+ <p class="small atbp-feature-guide"><b>How to read:</b> Evaluated counts signals whose outcomes have been checked; Pending counts signals awaiting evaluation. Wins, Losses and Draws show historical directional outcomes. Gross accuracy shows directional wins. Net accuracy and expectancy deduct estimated 0.20% round-trip costs. Net profit factor compares total net gains with total net losses. These are historical metrics, not forecasts.</p>
  <div class="grid" id="outcomeMetrics"></div>
  <h4>Timeframe Results</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
+  <thead><tr><th>Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
   <tbody id="outcomeTimeframes"></tbody>
  </table></div>
  <h4>Asset-wise Historical Performance</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
+  <thead><tr><th>Asset</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
   <tbody id="outcomeAssets"></tbody>
  </table></div>
  <h4>Asset + Timeframe Breakdown</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Asset | Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
+  <thead><tr><th>Asset | Timeframe</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Draws</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
   <tbody id="outcomeAssetTimeframes"></tbody>
  </table></div>
  <h4>Quality Grade Results</h4>
  <div class="tablewrap"><table>
-  <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Gross accuracy</th><th>Net accuracy</th><th>Avg net return</th></tr></thead>
+  <thead><tr><th>Grade</th><th>Evaluated</th><th>Wins</th><th>Losses</th><th>Gross accuracy</th><th>Net accuracy</th><th>Net expectancy / trade</th><th>Net PF</th></tr></thead>
   <tbody id="outcomeGrades"></tbody>
  </table></div>
  <p style="font-size:12px;opacity:.7">Net performance deducts estimated 0.20% round-trip costs. Actual fees, spread, slippage and execution may differ. Historical results do not predict future performance.</p>
@@ -3973,12 +3973,12 @@ scan();
    $("outcomeMetrics").innerHTML=[
     ["Evaluated",d.evaluated],["Pending",d.pending],
     ["Wins",s.wins],["Losses",s.losses],
-    ["Draws",s.draws],["Gross accuracy",pct(s.accuracy_percent)],["Net accuracy",pct(s.net_accuracy_percent)],["Average net return",pct(s.average_net_return_percent)]
+    ["Draws",s.draws],["Gross accuracy",pct(s.accuracy_percent)],["Net accuracy",pct(s.net_accuracy_percent)],["Net expectancy / trade",pct(s.average_net_return_percent)],["Net profit factor",s.net_profit_factor==null?"—":Number(s.net_profit_factor).toFixed(3)]
    ].map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
-   const netCells=v=>`<td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td>`;
+   const netCells=v=>`<td>${pct(v.net_accuracy_percent)}</td><td>${pct(v.average_net_return_percent)}</td><td>${v.net_profit_factor==null?"—":Number(v.net_profit_factor).toFixed(3)}</td>`;
    const render=(obj,grade=false)=>Object.entries(obj||{}).map(([k,v])=>
     `<tr><td>${esc(k)}</td><td>${esc(v.evaluated)}</td><td>${esc(v.wins)}</td><td>${esc(v.losses)}</td>${grade?"":`<td>${esc(v.draws)}</td>`}<td>${pct(v.accuracy_percent)}</td>${netCells(v)}</tr>`
-   ).join("")||`<tr><td colspan="${grade?7:8}">No evaluated records yet.</td></tr>`;
+   ).join("")||`<tr><td colspan="${grade?8:9}">No evaluated records yet.</td></tr>`;
    $("outcomeTimeframes").innerHTML=render(d.by_timeframe);
    const ranked=obj=>Object.entries(obj||{}).sort((a,b)=>(b[1].evaluated||0)-(a[1].evaluated||0)).slice(0,30);
    const assetRows=obj=>ranked(obj).map(([k,v])=>
