@@ -1819,5 +1819,112 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="marketRegimeEngine">
+ <div class="top"><h3>AI Market Regime & Volatility Intelligence</h3><b id="mreState">WAITING</b></div>
+ <div class="controls">
+  <label>Asset
+   <select id="mreAsset"><option value="AUTO">Auto detect</option></select>
+  </label>
+  <label>Analysis window
+   <select id="mreWindow"><option value="14">14 candles</option><option value="20" selected>20 candles</option><option value="30">30 candles</option><option value="50">50 candles</option></select>
+  </label>
+  <button id="mreRefresh" class="secondary">Analyze Regime</button>
+ </div>
+ <div class="grid">
+  <div class="metric"><span>Market Regime</span><b id="mreRegime">—</b></div>
+  <div class="metric"><span>ATR</span><b id="mreATR">—</b></div>
+  <div class="metric"><span>Realized Volatility</span><b id="mreVol">—</b></div>
+  <div class="metric"><span>Trend Strength</span><b id="mreTrend">—</b></div>
+  <div class="metric"><span>Directional Bias</span><b id="mreBias">—</b></div>
+  <div class="metric"><span>Regime Change</span><b id="mreChange">—</b></div>
+ </div>
+ <div id="mreExplanation" style="margin-top:12px">Waiting for historical candle data.</div>
+ <p style="font-size:12px;opacity:.7">Regime classification is a technical heuristic, not a prediction or probability of profit.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_REGIME_ENGINE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ let previousRegime="";
+ const num=v=>Number.isFinite(Number(v))?Number(v):0;
+ function normalize(a){
+  if(!Array.isArray(a))return [];
+  return a.map(x=>({
+   open:num(Array.isArray(x)?x[1]:x.open??x.o),
+   high:num(Array.isArray(x)?x[2]:x.high??x.h),
+   low:num(Array.isArray(x)?x[3]:x.low??x.l),
+   close:num(Array.isArray(x)?x[4]:x.close??x.c)
+  })).filter(x=>x.high>0&&x.low>0&&x.close>0);
+ }
+ function sources(){
+  const keys=["candles","klines","historicalData","chartData","backtestCandles"];
+  const result=[];
+  for(const key of keys){
+   const value=window[key];
+   if(Array.isArray(value)&&value.length>20)result.push({name:key,data:normalize(value)});
+  }
+  return result.filter(x=>x.data.length>20);
+ }
+ function analyze(){
+  const available=sources();
+  const select=$("mreAsset");
+  const old=select.value;
+  const options=[...new Set(available.map(x=>x.name))];
+  if(select.options.length===1){
+   options.forEach(name=>{
+    const op=document.createElement("option");
+    op.value=name;op.textContent=name;select.appendChild(op);
+   });
+  }
+  const chosen=select.value==="AUTO"?available[0]:available.find(x=>x.name===select.value);
+  if(!chosen||chosen.data.length<20){
+   $("mreState").textContent="NO DATA";
+   $("mreExplanation").textContent="No compatible global historical candle series found. Connect the chart candle data source to enable this analysis.";
+   return;
+  }
+  const data=chosen.data;
+  const n=Math.min(Number($("mreWindow").value),data.length-1);
+  const recent=data.slice(-n-1);
+  const tr=[],returns=[];
+  for(let i=1;i<recent.length;i++){
+   const c=recent[i],p=recent[i-1];
+   tr.push(Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)));
+   if(p.close>0)returns.push(Math.log(c.close/p.close));
+  }
+  const atr=tr.reduce((a,b)=>a+b,0)/(tr.length||1);
+  const mean=returns.reduce((a,b)=>a+b,0)/(returns.length||1);
+  const variance=returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length||1);
+  const vol=Math.sqrt(variance)*100;
+  const closes=recent.map(x=>x.close);
+  const first=closes[0],last=closes[closes.length-1];
+  const change=first?(last/first-1)*100:0;
+  const range=Math.max(...recent.map(x=>x.high))-Math.min(...recent.map(x=>x.low));
+  const trendStrength=range?Math.abs(last-first)/range*100:0;
+  const atrPct=last?atr/last*100:0;
+  let regime;
+  if(vol>1.5||atrPct>2)regime="HIGH VOLATILITY";
+  else if(trendStrength>55&&Math.abs(change)>.5)regime="TRENDING";
+  else if(vol<.15&&atrPct<.3)regime="LOW VOLATILITY";
+  else regime="RANGING";
+  const bias=change>.15?"BULLISH":change<-.15?"BEARISH":"NEUTRAL";
+  $("mreRegime").textContent=regime;
+  $("mreATR").textContent=atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%)";
+  $("mreVol").textContent=vol.toFixed(3)+"%";
+  $("mreTrend").textContent=trendStrength.toFixed(1)+"/100";
+  $("mreBias").textContent=bias;
+  $("mreChange").textContent=previousRegime&&previousRegime!==regime?previousRegime+" → "+regime:"No change";
+  $("mreState").textContent="ANALYZED";
+  $("mreExplanation").textContent=chosen.name+": "+n+" candles analyzed. Price movement "+change.toFixed(3)+"%. Regime uses realized volatility, ATR percentage and directional efficiency.";
+  previousRegime=regime;
+ }
+ $("mreRefresh").addEventListener("click",analyze);
+ $("mreAsset").addEventListener("change",analyze);
+ $("mreWindow").addEventListener("change",analyze);
+ setInterval(analyze,30000);
+ analyze();
+})();
+</script>
+
 </body>
 </html>
