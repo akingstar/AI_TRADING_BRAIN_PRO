@@ -307,11 +307,29 @@ for label, days in (("30D", 30), ("90D", 90)):
         int(row.get("signal_candle_time", 0)) > now_ms
         for row in independent_records
     )
+    recent_direction_groups = {}
+    for item in recent:
+        direction = str(item.get("direction", item.get("side", "UNKNOWN"))).upper()
+        if direction in ("CALL", "BULLISH", "BUY"):
+            direction = "CALL"
+        elif direction in ("PUT", "BEARISH", "SELL"):
+            direction = "PUT"
+        else:
+            continue
+        recent_direction_groups.setdefault(direction, []).append(item)
+
     recent_windows[label] = {
         **summarize(recent),
         "window_days": days,
         "selection_method": "non_overlapping_per_asset_timeframe",
         "future_timestamp_records_excluded": future_excluded,
+        "by_direction": {
+            direction: {
+                **summarize(rows),
+                "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
+            }
+            for direction, rows in recent_direction_groups.items()
+        },
         "sample_status": "SUPPORTED_SAMPLE" if len(recent) >= 30 else "LIMITED_SAMPLE"
     }
 
