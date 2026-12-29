@@ -100,6 +100,54 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>Paper Portfolio Risk Governor</h3>
+    <span class="pill" id="paperGuardStatus">PROTECTION ACTIVE</span>
+  </div>
+  <div class="grid">
+    <div><div class="muted">Portfolio equity</div><div class="metric" id="paperEquity">$--</div></div>
+    <div><div class="muted">Unrealized P/L</div><div class="metric" id="paperUnrealized">$--</div></div>
+    <div><div class="muted">Today's P/L</div><div class="metric" id="paperDaily">$--</div></div>
+    <div><div class="muted">Peak drawdown</div><div class="metric" id="paperDrawdown">--</div></div>
+  </div>
+  <div class="grid">
+    <div><div class="muted">Open positions</div><div class="metric" id="paperOpenCount">--</div></div>
+    <div><div class="muted">Open exposure</div><div class="metric" id="paperExposure">$--</div></div>
+    <div><div class="muted">Daily loss limit</div><div class="metric" id="paperLossLimit">$--</div></div>
+    <div><div class="muted">Available balance</div><div class="metric" id="paperAvailable">$--</div></div>
+  </div>
+  <div class="controls">
+    <label>Max open positions<br>
+      <select id="paperMaxPositions">
+        <option value="1">1 position</option>
+        <option value="2">2 positions</option>
+        <option value="3" selected>3 positions</option>
+        <option value="5">5 positions</option>
+        <option value="10">10 positions</option>
+      </select>
+    </label>
+    <label>Daily loss limit (%)<br>
+      <select id="paperMaxDailyLoss">
+        <option value="1">1%</option>
+        <option value="2" selected>2%</option>
+        <option value="3">3%</option>
+        <option value="5">5%</option>
+      </select>
+    </label>
+    <label>Max exposure (%)<br>
+      <select id="paperMaxExposure">
+        <option value="10">10%</option>
+        <option value="20">20%</option>
+        <option value="30" selected>30%</option>
+        <option value="50">50%</option>
+      </select>
+    </label>
+    <button class="primary" onclick="savePaperRiskSettings()">SAVE RISK LIMITS</button>
+  </div>
+  <p class="small" id="paperGuardInfo">New demo entries are blocked when a configured risk limit is reached. Existing demo positions remain open until manually closed.</p>
+</section>
+
+<section class="card">
   <div class="top"><h3>Paper Trading</h3><span class="pill">DEMO ONLY</span></div>
   <div class="controls">
     <select id="tradeSize"><option value="50">$50</option><option value="100" selected>$100</option><option value="250">$250</option><option value="500">$500</option></select>
@@ -410,36 +458,161 @@ function renderMarkets(){
   </tr>`).join('')||'<tr><td colspan="9">No market data.</td></tr>';
 }
 let paper=JSON.parse(localStorage.getItem('atbp_paper')||'null')||{balance:10000,trades:[]};
-function savePaper(){localStorage.setItem('atbp_paper',JSON.stringify(paper));updateTrades()}
+paper.balance=Number(paper.balance)||10000;
+paper.trades=Array.isArray(paper.trades)?paper.trades:[];
+paper.initialBalance=Number(paper.initialBalance)||10000;
+paper.peakEquity=Number(paper.peakEquity)||paper.initialBalance;
+paper.trades.forEach(t=>{
+  if(!t.status)t.status='OPEN';
+  if(!Number.isFinite(Number(t.pnl)))t.pnl=0;
+});
+let paperRisk={maxPositions:3,maxDailyLoss:2,maxExposure:30};
+try{
+  const saved=JSON.parse(localStorage.getItem('atbp_paper_risk')||'null');
+  if(saved)paperRisk={...paperRisk,...saved};
+}catch(e){}
+
+function savePaper(){
+  localStorage.setItem('atbp_paper',JSON.stringify(paper));
+  updateTrades();
+}
+
+function paperOpenTrades(){
+  return paper.trades.filter(t=>t.status==='OPEN');
+}
+
+function paperCurrentPrice(t){
+  const row=results.find(x=>x.symbol===t.symbol);
+  return row?row.last:t.entry;
+}
+
+function paperTradePnl(t){
+  const current=paperCurrentPrice(t);
+  return t.side==='CALL'
+    ?(current-t.entry)/t.entry*t.size
+    :(t.entry-current)/t.entry*t.size;
+}
+
+function paperDailyStats(){
+  const now=new Date();
+  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const closed=paper.trades
+    .filter(t=>t.status==='CLOSED'&&Number(t.closedAt||0)>=start)
+    .reduce((sum,t)=>sum+Number(t.pnl||0),0);
+  const open=paperOpenTrades()
+    .reduce((sum,t)=>sum+paperTradePnl(t),0);
+  return {realized:closed,unrealized:open,total:closed+open};
+}
+
+function paperPortfolioStats(){
+  const open=paperOpenTrades();
+  const exposure=open.reduce((sum,t)=>sum+Number(t.size||0),0);
+  const unrealized=open.reduce((sum,t)=>sum+paperTradePnl(t),0);
+  const equity=paper.balance+exposure+unrealized;
+  paper.peakEquity=Math.max(paper.peakEquity,equity);
+  const drawdown=paper.peakEquity>0
+    ?(paper.peakEquity-equity)/paper.peakEquity*100:0;
+  return {open,exposure,unrealized,equity,drawdown};
+}
+
+function paperEntryBlockReason(size){
+  const stats=paperPortfolioStats();
+  const daily=paperDailyStats();
+  const maxLoss=paper.initialBalance*Number(paperRisk.maxDailyLoss)/100;
+  const maxExposure=stats.equity*Number(paperRisk.maxExposure)/100;
+
+  if(daily.total<=-maxLoss)return 'Daily loss limit reached. New demo entries blocked.';
+  if(stats.open.length>=Number(paperRisk.maxPositions))return 'Maximum open positions reached.';
+  if(stats.exposure+size>maxExposure)return 'Maximum portfolio exposure reached.';
+  if(paper.balance<size)return 'Insufficient available demo balance.';
+  return '';
+}
+
+function savePaperRiskSettings(){
+  paperRisk={
+    maxPositions:Number($('paperMaxPositions').value),
+    maxDailyLoss:Number($('paperMaxDailyLoss').value),
+    maxExposure:Number($('paperMaxExposure').value)
+  };
+  localStorage.setItem('atbp_paper_risk',JSON.stringify(paperRisk));
+  renderPaperRisk();
+  $('paperGuardInfo').textContent='Risk limits saved on this device. They apply to future demo entries.';
+}
+
+function renderPaperRisk(){
+  if(!$('paperMaxPositions'))return;
+  $('paperMaxPositions').value=String(paperRisk.maxPositions);
+  $('paperMaxDailyLoss').value=String(paperRisk.maxDailyLoss);
+  $('paperMaxExposure').value=String(paperRisk.maxExposure);
+
+  const stats=paperPortfolioStats();
+  const daily=paperDailyStats();
+  const maxLoss=paper.initialBalance*paperRisk.maxDailyLoss/100;
+  const blocked=daily.total<=-maxLoss;
+  const status=$('paperGuardStatus');
+
+  $('paperEquity').textContent=money(stats.equity);
+  $('paperUnrealized').textContent=money(stats.unrealized);
+  $('paperUnrealized').className='metric '+(stats.unrealized>=0?'green':'red');
+  $('paperDaily').textContent=money(daily.total);
+  $('paperDaily').className='metric '+(daily.total>=0?'green':'red');
+  $('paperDrawdown').textContent=stats.drawdown.toFixed(2)+'%';
+  $('paperOpenCount').textContent=stats.open.length+'/'+paperRisk.maxPositions;
+  $('paperExposure').textContent=money(stats.exposure);
+  $('paperLossLimit').textContent=money(maxLoss);
+  $('paperAvailable').textContent=money(paper.balance);
+
+  status.textContent=blocked?'● DAILY LIMIT HIT':'● PROTECTION ACTIVE';
+  status.className='pill '+(blocked?'warn':'status');
+
+  if(blocked){
+    $('paperGuardInfo').textContent='Daily demo loss threshold reached. New entries are blocked until the next calendar day.';
+  }
+}
+
 function openTrade(i){
   const x=results[i],size=Number($('tradeSize').value);
   if(!x||x.side==='WAIT')return;
-  if(paper.balance<size){alert('Insufficient demo balance');return}
+
+  const reason=paperEntryBlockReason(size);
+  if(reason){
+    $('paperGuardInfo').textContent=reason;
+    renderPaperRisk();
+    alert(reason);
+    return;
+  }
+
   paper.balance-=size;
-  paper.trades.unshift({symbol:x.symbol,side:x.side,entry:x.last,size,opened:Date.now(),status:'OPEN',pnl:0});
+  paper.trades.unshift({
+    symbol:x.symbol,side:x.side,entry:x.last,size,
+    opened:Date.now(),status:'OPEN',pnl:0
+  });
   savePaper();
 }
 function updateTrades(){
   $('balance').textContent=money(paper.balance);
-  const latest=Object.fromEntries(results.map(x=>[x.symbol,x.last]));
   $('trades').innerHTML=paper.trades.length?paper.trades.map((t,i)=>{
-    const current=latest[t.symbol]||t.entry;
-    const pnl=t.side==='CALL'?(current-t.entry)/t.entry*t.size:(t.entry-current)/t.entry*t.size;
-    t.pnl=t.status==='OPEN'?pnl:t.pnl;
+    const current=paperCurrentPrice(t);
+    const pnl=t.status==='OPEN'?paperTradePnl(t):Number(t.pnl||0);
+    t.pnl=pnl;
     return `<tr><td>${t.symbol}</td><td class="${t.side==='CALL'?'green':'red'}">${t.side}</td><td>${price(t.entry)}</td><td>${price(current)}</td><td class="${pnl>=0?'green':'red'}">${money(pnl)}</td><td>${t.status==='OPEN'?`<button onclick="closeTrade(${i})">CLOSE DEMO</button>`:'CLOSED'}</td></tr>`;
   }).join(''):'<tr><td colspan="6">No demo trades yet.</td></tr>';
   localStorage.setItem('atbp_paper',JSON.stringify(paper));
+  renderPaperRisk();
 }
 function closeTrade(i){
   const t=paper.trades[i];if(!t||t.status!=='OPEN')return;
   const x=results.find(x=>x.symbol===t.symbol);
   if(!x){alert('Scan market first to get latest price.');return}
   const pnl=t.side==='CALL'?(x.last-t.entry)/t.entry*t.size:(t.entry-x.last)/t.entry*t.size;
-  t.pnl=pnl;t.status='CLOSED';paper.balance+=t.size+pnl;savePaper();
+  t.pnl=pnl;t.status='CLOSED';t.closedAt=Date.now();
+  paper.balance+=t.size+pnl;
+  savePaper();
 }
 function resetPaper(){
   if(!confirm('Reset demo balance and delete all demo trades?'))return;
-  paper={balance:10000,trades:[]};savePaper();
+  paper={balance:10000,initialBalance:10000,peakEquity:10000,trades:[]};
+  savePaper();
 }
 function toggleAuto(){
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoBtn').textContent='AUTO: OFF'}
@@ -774,6 +947,7 @@ function clearSignalJournal(){
 }
 
 renderSignalJournal();
+renderPaperRisk();
 
 
 
