@@ -2,7 +2,7 @@ import json
 import os
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 BASE = "https://api.binance.com/api/v3"
 TIMEFRAMES = ["5m", "15m", "1h", "4h"]
@@ -158,7 +158,88 @@ def main():
             "signals": rows
         })
 
+    now = datetime.now(timezone.utc)
+    horizons = {"5m": 15, "15m": 45, "1h": 180, "4h": 720}
+    latest_prices = {t["symbol"]: float(t["lastPrice"]) for t in selected}
+
+    for record in history:
+        timeframe = record.get("timeframe")
+        minutes = horizons.get(timeframe)
+        if not minutes:
+            continue
+
+        try:
+            created = datetime.fromisoformat(
+                record["generated_at"].replace("Z", "+00:00")
+            )
+        except (ValueError, KeyError, TypeError):
+            continue
+
+        if (now - created) < timedelta(minutes=minutes):
+            continue
+
+        for signal in record.get("signals", []):
+            if signal.get("outcome") is not None:
+                continue
+
+            side = signal.get("side")
+            symbol = signal.get("symbol")
+            entry = float(signal.get("last", 0) or 0)
+            current = latest_prices.get(symbol)
+
+            if side not in ("CALL", "PUT") or not entry or not current:
+                continue
+
+            raw_return = (current - entry) / entry * 100
+            directional_return = raw_return if side == "CALL" else -raw_return
+            net_return = directional_return - 0.20
+
+            signal["outcome"] = {
+                "result": "WIN" if net_return > 0 else "LOSS",
+                "return_pct": round(net_return, 5),
+                "evaluated_price": current,
+                "evaluated_at": now.isoformat(),
+                "horizon_minutes": minutes
+            }
+
     history = history[-2000:]
+
+    performance = {}
+    for timeframe in TIMEFRAMES:
+        evaluated = [
+            signal
+            for record in history
+            if record.get("timeframe") == timeframe
+            for signal in record.get("signals", [])
+            if signal.get("outcome") is not None
+        ]
+
+        wins = sum(
+            1 for signal in evaluated
+            if signal["outcome"]["result"] == "WIN"
+        )
+        returns = [
+            signal["outcome"]["return_pct"]
+            for signal in evaluated
+        ]
+
+        performance[timeframe] = {
+            "evaluated": len(evaluated),
+            "wins": wins,
+            "losses": len(evaluated) - wins,
+            "win_rate": round(wins / len(evaluated) * 100, 2) if evaluated else None,
+            "average_return_pct": round(sum(returns) / len(returns), 5) if returns else None
+        }
+
+    performance_payload = {
+        "generated_at": now.isoformat(),
+        "method": "Directional price comparison after fixed evaluation horizon; includes estimated 0.20% round-trip cost.",
+        "timeframes": performance
+    }
+
+    with open("data/performance.json.tmp", "w") as file:
+        json.dump(performance_payload, file, separators=(",", ":"))
+    os.replace("data/performance.json.tmp", "data/performance.json")
 
     temporary = history_path + ".tmp"
     with open(temporary, "w") as file:

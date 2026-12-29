@@ -197,6 +197,24 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 </section>
 
 <section class="card">
+  <div class="top">
+    <h3>Cloud Signal Performance</h3>
+    <span class="pill" id="performanceStatus">LOADING</span>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>TIMEFRAME</th><th>EVALUATED</th><th>WINS</th><th>LOSSES</th><th>WIN RATE</th><th>AVG RETURN</th></tr>
+      </thead>
+      <tbody id="performanceRows">
+        <tr><td colspan="6">Waiting for evaluated signals.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" id="performanceMethod">Performance is based on archived signals and later market prices, not executed trades.</p>
+</section>
+
+<section class="card">
   <h3>Signal Engine</h3>
   <p>EMA 9/21 trend · RSI 14 momentum · MACD 12/26/9 confirmation · Volume-ranked USDT markets.</p>
   <p class="small">The score is a technical-rule score, not a verified AI prediction or guaranteed win probability. Always test signals before making financial decisions.</p>
@@ -670,6 +688,36 @@ renderSignalJournal();
 
 
 let cloudHistory=[];
+
+
+async function loadCloudPerformance(){
+  try{
+    const response=await fetch('/AI_TRADING_BRAIN_PRO/data/performance.json?t='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw Error('Waiting for first cloud evaluation.');
+    const data=await response.json();
+
+    $('performanceRows').innerHTML=Object.entries(data.timeframes).map(([tf,x])=>`
+      <tr>
+        <td>${tf}</td>
+        <td>${x.evaluated}</td>
+        <td class="green">${x.wins}</td>
+        <td class="red">${x.losses}</td>
+        <td>${x.win_rate===null?'--':x.win_rate+'%'}</td>
+        <td class="${(x.average_return_pct||0)>=0?'green':'red'}">${x.average_return_pct===null?'--':x.average_return_pct+'%'}</td>
+      </tr>`).join('');
+
+    $('performanceStatus').textContent='● UPDATED';
+    $('performanceStatus').className='pill status';
+    $('performanceMethod').textContent=data.method+' Updated: '+new Date(data.generated_at).toLocaleString();
+  }catch(e){
+    $('performanceStatus').textContent='● WAITING';
+    $('performanceStatus').className='pill warn';
+    $('performanceMethod').textContent=e.message;
+  }
+}
+
+loadCloudPerformance();
+setInterval(loadCloudPerformance,300000);
 
 async function loadCloudHistory(){
   try{
