@@ -145,14 +145,15 @@ def net_summary(rows):
     average_loss = sum(losing_values) / len(losing_values) if losing_values else None
     payoff_ratio = round(average_win / abs(average_loss), 3) if average_win is not None and average_loss is not None and average_loss else None
     break_even = round(abs(average_loss) / (average_win + abs(average_loss)) * 100, 2) if average_win is not None and average_loss is not None and average_win + abs(average_loss) else None
-    equity = peak = 0.0
+    equity = peak = 100.0
     max_drawdown = 0.0
     loss_streak = max_loss_streak = 0
     for row in rows:
         value = float(row.get("net_return_percent", 0))
-        equity += value
+        equity *= max(0.0, 1.0 + value / 100.0)
         peak = max(peak, equity)
-        max_drawdown = max(max_drawdown, peak - equity)
+        drawdown = ((peak - equity) / peak * 100.0) if peak > 0 else 0.0
+        max_drawdown = max(max_drawdown, drawdown)
         if value < 0:
             loss_streak += 1
             max_loss_streak = max(max_loss_streak, loss_streak)
@@ -171,6 +172,7 @@ def net_summary(rows):
         "net_payoff_ratio": payoff_ratio,
         "net_break_even_win_rate_percent": break_even,
         "net_max_drawdown_percent": round(max_drawdown, 5) if rows else None,
+        "net_drawdown_method": "equal_weight_compounded_trade_sequence",
         "net_max_consecutive_losses": max_loss_streak if rows else None,
         "net_profit_factor": profit_factor
     }
