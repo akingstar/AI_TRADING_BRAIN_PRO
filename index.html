@@ -3579,5 +3579,45 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="aiDerivativesIntelligence">
+ <h3>AI Futures Derivatives Intelligence</h3>
+ <div class="grid" id="derivativesMetrics"></div>
+ <p id="derivativesStatus">Loading derivatives data…</p>
+ <div class="tablewrap">
+  <table>
+   <thead><tr><th>Symbol</th><th>Funding %</th><th>Funding state</th><th>Basis bps</th><th>Open interest</th></tr></thead>
+   <tbody id="derivativesRows"></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("./data/derivatives_intelligence.json?ts="+Date.now(),{cache:"no-store"});
+   if(!r.ok)throw Error("Waiting for derivatives scan");
+   const d=await r.json(),s=d.summary||{};
+   const items=[
+    ["Analyzed",s.analyzed],
+    ["Extreme positive",s.extreme_positive],
+    ["Positive",s.positive],
+    ["Neutral",s.neutral],
+    ["Negative",s.negative],
+    ["Extreme negative",s.extreme_negative]
+   ];
+   el("derivativesMetrics").innerHTML=items.map(x=>`<div class="metric"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join("");
+   el("derivativesStatus").textContent="Updated: "+d.generated_at+" · Source: Binance USD-M Futures";
+   el("derivativesRows").innerHTML=(d.markets||[]).map(x=>
+    `<tr><td>${esc(x.symbol)}</td><td>${esc(x.funding_pct)}</td><td>${esc(x.funding_state)}</td><td>${esc(x.basis_bps)}</td><td>${esc(x.open_interest_contracts)}</td></tr>`
+   ).join("");
+  }catch(e){el("derivativesStatus").textContent=e.message;}
+ }
+ load();setInterval(load,60000);
+})();
+</script>
+
 </body>
 </html>
