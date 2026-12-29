@@ -1272,5 +1272,79 @@ $('timeframe').addEventListener('change',scan);
 $('limit').addEventListener('change',scan);
 scan();
 </script>
+
+<div id="marketFeedMonitor" class="card" style="margin:14px 0">
+ <div class="top"><h3>Live Data Health Monitor</h3><b id="mfhStatus">CONNECTING</b></div>
+ <div class="grid">
+  <div class="metric"><span>Internet</span><b id="mfhInternet">Checking</b></div>
+  <div class="metric"><span>Market API</span><b id="mfhApi">Waiting</b></div>
+  <div class="metric"><span>API Latency</span><b id="mfhLatency">—</b></div>
+  <div class="metric"><span>Last Success</span><b id="mfhLast">No data yet</b></div>
+ </div>
+ <div id="mfhMessage" style="margin-top:10px;font-size:13px">Waiting for market data response…</div>
+</div>
+<script>
+/* AI_TRADING_BRAIN_FEED_MONITOR */
+(()=>{
+ const $=id=>document.getElementById(id);
+ let lastSuccess=0,latency=null,failures=0,lastError='';
+ const originalFetch=window.fetch.bind(window);
+ const endpoint='api.binance.com/api/v3/';
+ const paint=(id,value)=>{const e=$(id);if(e)e.textContent=value;};
+ const age=()=>lastSuccess?Math.max(0,Math.floor((Date.now()-lastSuccess)/1000)):null;
+ const clock=()=>lastSuccess?new Date(lastSuccess).toLocaleTimeString():'No data yet';
+
+ window.fetch=async function(input,init){
+  const url=typeof input==='string'?input:(input&&input.url)||'';
+  if(!url.includes(endpoint))return originalFetch(input,init);
+  const start=performance.now();
+  try{
+   const response=await originalFetch(input,init);
+   latency=Math.round(performance.now()-start);
+   if(!response.ok){
+    failures++;
+    lastError='HTTP '+response.status;
+   }else{
+    lastSuccess=Date.now();
+    failures=0;
+    lastError='';
+   }
+   update();
+   return response;
+  }catch(error){
+   failures++;
+   lastError=String(error&&error.message||'Network error').slice(0,100);
+   update();
+   throw error;
+  }
+ };
+
+ function update(){
+  const online=navigator.onLine;
+  const seconds=age();
+  const stale=seconds===null||seconds>90;
+  paint('mfhInternet',online?'ONLINE':'OFFLINE');
+  paint('mfhApi',!online?'UNAVAILABLE':failures?'ERROR':lastSuccess?'CONNECTED':'WAITING');
+  paint('mfhLatency',latency===null?'—':latency+' ms');
+  paint('mfhLast',clock());
+  const status=!online?'OFFLINE':stale?'STALE':failures?'DEGRADED':'HEALTHY';
+  paint('mfhStatus',status);
+  const message=!online?'Internet connection unavailable. Scanner data may be outdated.':
+   stale?(seconds===null?'Waiting for first successful Binance response.':'No successful market API response for '+seconds+' seconds.'):
+   failures?'Recent API errors: '+failures+'. Last error: '+lastError:
+   'Market API is responding. Last successful response: '+seconds+' seconds ago.';
+  paint('mfhMessage',message);
+  const box=$('marketFeedMonitor');
+  if(box){
+   box.style.borderColor=status==='HEALTHY'?'#269c70':status==='OFFLINE'||status==='STALE'?'#d69b35':'#888';
+  }
+ }
+ window.addEventListener('online',update);
+ window.addEventListener('offline',update);
+ setInterval(update,5000);
+ update();
+})();
+</script>
+
 </body>
 </html>
