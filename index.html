@@ -1755,5 +1755,69 @@ scan();
 })();
 </script>
 
+
+<section class="card" id="portfolioIntelligence">
+ <div class="top"><h3>AI Portfolio Intelligence</h3><b id="piState">PAPER ANALYSIS</b></div>
+ <div class="grid">
+  <div class="metric"><span>Open Positions</span><b id="piPositions">0</b></div>
+  <div class="metric"><span>Portfolio Concentration</span><b id="piConcentration">0%</b></div>
+  <div class="metric"><span>Largest Exposure</span><b id="piLargest">—</b></div>
+  <div class="metric"><span>Diversification Score</span><b id="piDiversification">0/100</b></div>
+ </div>
+ <h4>Exposure Distribution</h4>
+ <div id="piExposure" style="display:grid;gap:8px"></div>
+ <h4>Risk Intelligence</h4>
+ <div id="piWarnings">No open paper positions.</div>
+ <button id="piRefresh" class="secondary">Refresh Analysis</button>
+ <p style="font-size:12px;opacity:.7">Read-only paper portfolio analysis. Correlation is estimated only when historical price series are available.</p>
+</section>
+<script>
+/* AI_TRADING_BRAIN_PORTFOLIO_INTELLIGENCE */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const money=v=>typeof window.money==="function"?window.money(v):"$"+Number(v||0).toFixed(2);
+ function getPositions(){
+  if(!window.paper||!Array.isArray(window.paper.trades))return [];
+  return window.paper.trades.filter(t=>String(t.status||"OPEN").toUpperCase()!=="CLOSED"&&Number(t.size)>0);
+ }
+ function render(){
+  const positions=getPositions();
+  const total=positions.reduce((a,t)=>a+Number(t.size||0),0);
+  const grouped={};
+  positions.forEach(t=>{
+   const symbol=String(t.symbol||t.asset||"UNKNOWN");
+   grouped[symbol]=(grouped[symbol]||0)+Number(t.size||0);
+  });
+  const entries=Object.entries(grouped).sort((a,b)=>b[1]-a[1]);
+  const largest=entries[0];
+  const concentration=total&&largest?largest[1]/total*100:0;
+  const hhi=total?entries.reduce((a,x)=>a+Math.pow(x[1]/total,2),0):0;
+  const diversification=entries.length>1?Math.round(100*(1-hhi)/(1-1/entries.length)):0;
+  $("piPositions").textContent=positions.length;
+  $("piConcentration").textContent=concentration.toFixed(1)+"%";
+  $("piLargest").textContent=largest?largest[0]+" · "+money(largest[1]):"—";
+  $("piDiversification").textContent=Math.max(0,Math.min(100,diversification))+"/100";
+  $("piExposure").innerHTML=entries.map(([name,value])=>{
+   const width=total?value/total*100:0;
+   return `<div><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(name)}</span><b>${money(value)} · ${width.toFixed(1)}%</b></div><div style="height:7px;background:rgba(128,128,128,.2);border-radius:8px;overflow:hidden"><div style="height:100%;width:${width}%;background:#36b98b"></div></div></div>`;
+  }).join("")||"No open positions.";
+  const warnings=[];
+  if(positions.length>=5)warnings.push("High position count: review simultaneous exposure.");
+  if(concentration>=50)warnings.push("High single-asset concentration: "+concentration.toFixed(1)+"% of open stake.");
+  if(entries.length===1&&positions.length>0)warnings.push("All open exposure is concentrated in one asset.");
+  if(diversification<40&&entries.length>1)warnings.push("Low diversification score: exposure is concentrated.");
+  const riskSettings=window.paperRiskSettings||{};
+  const maxPositions=Number(riskSettings.maxPositions||0);
+  if(maxPositions&&positions.length>=maxPositions)warnings.push("Paper portfolio has reached its configured position limit.");
+  $("piWarnings").innerHTML=warnings.length?warnings.map(x=>`<div style="padding:7px 0">⚠ ${esc(x)}</div>`).join(""):"No concentration warning from the available paper position data.";
+  $("piState").textContent=positions.length?"ANALYSIS UPDATED":"PAPER ANALYSIS";
+ }
+ $("piRefresh").addEventListener("click",render);
+ render();
+ setInterval(render,10000);
+})();
+</script>
+
 </body>
 </html>
