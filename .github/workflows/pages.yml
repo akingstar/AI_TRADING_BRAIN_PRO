@@ -56,6 +56,9 @@ jobs:
         with:
           path: .
 
+      - name: Build versioned market API
+        run: python scripts/build_market_api.py
+
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4

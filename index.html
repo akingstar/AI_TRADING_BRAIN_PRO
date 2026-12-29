@@ -1480,5 +1480,37 @@ scan();
  }
 })();
 </script>
+
+<section class="card" id="cloudApiStatus">
+ <div class="top"><h3>Cloud Market Intelligence API</h3><b id="capiState">Loading</b></div>
+ <div class="grid">
+  <div class="metric"><span>Cloud Snapshot</span><b id="capiTime">—</b></div>
+  <div class="metric"><span>Schema</span><b id="capiSchema">—</b></div>
+  <div class="metric"><span>History Records</span><b id="capiHistory">—</b></div>
+ </div>
+ <p id="capiHash" style="font-size:11px;overflow-wrap:anywhere">Waiting for cloud API…</p>
+ <a href="./data/api/latest.json" target="_blank" rel="noopener">Open latest JSON</a>
+</section>
+<script>
+(()=>{
+ fetch("./data/api/latest.json",{cache:"no-store"})
+ .then(r=>{if(!r.ok)throw Error("Cloud snapshot unavailable");return r.json()})
+ .then(d=>{
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+  set("capiState","CONNECTED");
+  set("capiTime",d.generated_at||"—");
+  set("capiSchema",d.schema_version||"—");
+  set("capiHistory",d.history_count??0);
+  set("capiHash",d.content_hash||"");
+ })
+ .catch(e=>{
+  const x=document.getElementById("capiState");
+  if(x)x.textContent="UNAVAILABLE";
+  const h=document.getElementById("capiHash");
+  if(h)h.textContent=e.message;
+ });
+})();
+</script>
+
 </body>
 </html>
