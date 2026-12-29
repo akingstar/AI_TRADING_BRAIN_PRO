@@ -487,7 +487,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  <p class="small">Consensus groups include only signals recorded with vote data. Older records are excluded. Historical results are not a future guarantee.</p>
  <h4>Strategy Performance Ranking</h4>
  <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Runs</th><th>Total Trades</th><th>Weighted Win Rate</th><th>Avg Profit Factor</th><th>Worst DD</th></tr></thead><tbody id="aiStrategyRankRows"><tr><td colspan="6">Run backtests to build rankings.</td></tr></tbody></table></div>
- <h4>Recent Strategy Backtests</h4>
+ <div class="top"><h4>Recent Strategy Backtests</h4><button onclick="exportStrategyBacktests()">EXPORT BACKTEST CSV</button></div>
  <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Asset / TF</th><th>Trades</th><th>Win Rate</th><th>Profit Factor</th><th>Max DD</th><th>Net P/L</th></tr></thead><tbody id="aiBacktestRows"><tr><td colspan="7">No saved backtests yet.</td></tr></tbody></table></div>
  <p class="small">Results are saved on this browser. Compare trade count, profit factor and drawdown alongside win rate; small samples can be misleading.</p>
  <p class="small">Win rate = PASS ÷ (PASS + FAIL). Historical performance is not a future guarantee.</p>
@@ -1666,6 +1666,32 @@ async function evaluateSignalOutcomes(){
   }finally{
     window.atbpOutcomeBusy=false;
   }
+}
+
+function exportStrategyBacktests(){
+  let history=[];
+  try{
+    history=JSON.parse(localStorage.getItem('atbp_strategy_backtests_v1')||'[]');
+    if(!Array.isArray(history))history=[];
+  }catch(e){history=[];}
+  if(!history.length){alert('No saved strategy backtests to export.');return;}
+  const columns=['time','strategy','symbol','timeframe','trades','winRate','profitFactor','maxDD','net','expectancy'];
+  const rows=[columns.join(',')];
+  for(const item of history){
+    rows.push(columns.map(k=>{
+      const value=k==='time'&&item[k]?new Date(item[k]).toISOString():item[k];
+      return '"'+String(value??'').replace(/"/g,'""')+'"';
+    }).join(','));
+  }
+  const blob=new Blob([rows.join('\\n')],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='ai-strategy-backtest-history.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function exportSignalJournal(){
