@@ -333,6 +333,13 @@ for label, days in (("30D", 30), ("90D", 90)):
         "by_direction": {
             direction: {
                 **summarize(rows),
+                "all_time_net_accuracy_percent": independent_by_direction.get(direction, {}).get("net_accuracy_percent"),
+                "accuracy_delta_vs_all_time_pp": (
+                    round(float(summarize(rows).get("net_accuracy_percent")) - float(independent_by_direction[direction].get("net_accuracy_percent")), 2)
+                    if summarize(rows).get("net_accuracy_percent") is not None
+                    and independent_by_direction.get(direction, {}).get("net_accuracy_percent") is not None
+                    else None
+                ),
                 "sample_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
             }
             for direction, rows in recent_direction_groups.items()
