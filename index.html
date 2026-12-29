@@ -170,6 +170,16 @@ footer{border-top:1px solid #253750;margin-top:30px}
   #aiSignalJournalPro .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #journalRows td{font-size:11px;padding:7px}
 }
+
+/* ATBP_FEATURE_GUIDES */
+.atbp-feature-guide{
+  padding:10px 12px;
+  border-left:3px solid var(--accent,#5795ff);
+  background:rgba(90,140,210,.07);
+  border-radius:5px;
+  line-height:1.6;
+  white-space:normal;
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -545,6 +555,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     <select id="tradeSize"><option value="50">$50</option><option value="100" selected>$100</option><option value="250">$250</option><option value="500">$500</option></select>
     <button onclick="resetPaper()">RESET DEMO ACCOUNT</button>
   </div>
+  <p class="small atbp-feature-guide"><b>How to use:</b> Choose a demo amount, then open a CALL or PUT from a scanner signal. Last Price is the latest market price; Demo P/L shows the unrealized result. Reset clears the demo account. No real orders or money are involved.</p>
   <p class="small">Demo entries use the displayed market price. No exchange orders are placed.</p>
   <div class="tablewrap">
   <table><thead><tr><th>PAIR</th><th>DIRECTION</th><th>ENTRY</th><th>LAST PRICE</th><th>DEMO P/L</th><th>STATUS</th></tr></thead><tbody id="trades"></tbody></table>
@@ -556,6 +567,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     <h3>Historical Strategy Backtest</h3>
     <span class="pill">BINANCE HISTORICAL DATA</span>
   </div>
+  <p class="small atbp-feature-guide"><b>How to read this test:</b> Select a coin and timeframe, then choose a strategy and stop/target percentages. Net P/L is the simulated result; Win Rate is winning trades divided by closed trades; Max Drawdown is the largest simulated peak-to-trough fall. Past test results do not predict future performance.</p>
   <div class="controls">
     <select id="btPair">
       <option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option>
@@ -730,6 +742,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     <h3>ATR Smart Risk Engine</h3>
     <span class="pill">CLOUD CALCULATED</span>
   </div>
+  <p class="small atbp-feature-guide"><b>How to read:</b> ATR measures recent price movement, not direction. Stop Loss and Take Profit are reference levels calculated from ATR. R:R compares the target distance with the stop distance. Higher volatility means wider price movement; these levels are not exchange orders or guaranteed exits.</p>
   <p class="small">ATR-based reference levels: stop = 1.5 × ATR, target = 2.5 × ATR. Not exchange orders or guaranteed exits.</p>
   <div class="tablewrap">
     <table>
@@ -2112,6 +2125,7 @@ scan();
 
 <section class="card" id="walkForwardLab">
  <div class="top"><h3>AI Walk-Forward Backtesting Pro</h3><b id="wflState">READY</b></div>
+ <p class="small atbp-feature-guide"><b>How to read:</b> Training Return measures the earlier data segment; Out-of-Sample Return measures the later, unseen segment. OOS Win Rate and Drawdown describe only that test segment. Fees and slippage reduce simulated results. A positive historical test is not a guarantee of live performance.</p>
  <div class="controls">
   <label>Training split
    <select id="wflSplit"><option value="60">60% / 40%</option><option value="70" selected>70% / 30%</option><option value="80">80% / 20%</option></select>
