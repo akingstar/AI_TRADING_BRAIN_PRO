@@ -485,6 +485,9 @@ document.addEventListener("DOMContentLoaded",()=>{
  <h4>Strategy Consensus Performance</h4>
  <div class="tablewrap"><table><thead><tr><th>Agreement</th><th>Completed</th><th>Wins</th><th>Losses</th><th>Win Rate</th></tr></thead><tbody id="aiConsensusRows"><tr><td colspan="5">Collecting consensus outcomes.</td></tr></tbody></table></div>
  <p class="small">Consensus groups include only signals recorded with vote data. Older records are excluded. Historical results are not a future guarantee.</p>
+ <h4>Recent Strategy Backtests</h4>
+ <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Asset / TF</th><th>Trades</th><th>Win Rate</th><th>Profit Factor</th><th>Max DD</th><th>Net P/L</th></tr></thead><tbody id="aiBacktestRows"><tr><td colspan="7">No saved backtests yet.</td></tr></tbody></table></div>
+ <p class="small">Results are saved on this browser. Compare trade count, profit factor and drawdown alongside win rate; small samples can be misleading.</p>
  <p class="small">Win rate = PASS ÷ (PASS + FAIL). Historical performance is not a future guarantee.</p>
 </section>
 
@@ -1287,7 +1290,7 @@ async function runBacktest(){
     const historyKey='atbp_strategy_backtests_v1';
     let history=[];
     try{history=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(history))history=[];}catch(e){history=[];}
-    history.unshift({strategy,strategyName:strategyNames[strategy]||strategy,symbol,tf,trades:trades.length,winRate,net,maxDD,time:Date.now()});
+    history.unshift({strategy,strategyName:strategyNames[strategy]||strategy,symbol,tf,trades:trades.length,winRate,net,maxDD,profitFactor:grossLoss===0?(grossProfit>0?999:0):grossProfit/grossLoss,expectancy:trades.length?net/trades.length:0,time:Date.now()});
     localStorage.setItem(historyKey,JSON.stringify(history.slice(0,100)));
     if(typeof renderAiLearningDashboard==='function')renderAiLearningDashboard();
     const pf=grossLoss===0?(grossProfit>0?'∞':'0'):(grossProfit/grossLoss).toFixed(2);
@@ -1538,6 +1541,18 @@ function renderAiLearningDashboard(){
     const n=x.wins+x.losses;
     return `<tr><td>${x.votes}/${x.total}</td><td>${n}</td><td class="green">${x.wins}</td><td class="red">${x.losses}</td><td>${(x.wins/n*100).toFixed(1)}%</td></tr>`;
   }).join('')||'<tr><td colspan="5">No completed consensus-tracked outcomes yet.</td></tr>';
+
+  let backtests=[];
+  try{
+    backtests=JSON.parse(localStorage.getItem('atbp_strategy_backtests_v1')||'[]');
+    if(!Array.isArray(backtests))backtests=[];
+  }catch(e){backtests=[];}
+  el('aiBacktestRows').innerHTML=backtests.slice(0,20).map(x=>{
+    const pf=Number(x.profitFactor);
+    const pfText=pf>=999?'∞':Number.isFinite(pf)?pf.toFixed(2):'—';
+    const net=Number(x.net)||0;
+    return `<tr><td>${x.strategyName||x.strategy||'—'}</td><td>${x.symbol||'—'} / ${x.tf||'—'}</td><td>${Number(x.trades)||0}</td><td>${Number(x.winRate||0).toFixed(1)}%</td><td>${pfText}</td><td>${Number(x.maxDD||0).toFixed(2)}%</td><td class="${net>=0?'green':'red'}">${net.toFixed(2)}</td></tr>`;
+  }).join('')||'<tr><td colspan="7">No saved backtests yet. Run a strategy backtest to start tracking.</td></tr>';
 }
 
 function checkSignalAlerts(){
