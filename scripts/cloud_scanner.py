@@ -167,10 +167,82 @@ def main():
         rows.sort(key=lambda x: x["score"], reverse=True)
         output[timeframe] = rows
 
+    weights = {"5m": 1, "15m": 2, "1h": 3, "4h": 4}
+    symbols = sorted({
+        row["symbol"]
+        for timeframe_rows in output.values()
+        for row in timeframe_rows
+    })
+
+    confluence = []
+    for symbol in symbols:
+        frames = {}
+        for timeframe in TIMEFRAMES:
+            match = next(
+                (row for row in output.get(timeframe, [])
+                 if row["symbol"] == symbol),
+                None
+            )
+            if match:
+                frames[timeframe] = match
+
+        available = [
+            (tf, row) for tf, row in frames.items()
+            if row.get("trend") in ("BULL", "BEAR")
+        ]
+        if not available:
+            continue
+
+        total_weight = sum(weights[tf] for tf, _ in available)
+        bull_weight = sum(
+            weights[tf] for tf, row in available
+            if row["trend"] == "BULL"
+        )
+        bear_weight = total_weight - bull_weight
+
+        direction = "CALL" if bull_weight > bear_weight else (
+            "PUT" if bear_weight > bull_weight else "WAIT"
+        )
+        winning_weight = max(bull_weight, bear_weight)
+        agreement = winning_weight / total_weight * 100 if total_weight else 0
+
+        active_count = sum(
+            1 for _, row in available
+            if row.get("side") == direction and direction != "WAIT"
+        )
+
+        final_side = (
+            direction
+            if agreement >= 75 and active_count >= 2
+            else "WAIT"
+        )
+
+        confluence.append({
+            "symbol": symbol,
+            "side": final_side,
+            "directional_bias": direction,
+            "agreement": round(agreement, 2),
+            "active_timeframe_signals": active_count,
+            "timeframes_available": len(available),
+            "timeframe_trends": {
+                tf: row["trend"] for tf, row in available
+            },
+            "timeframe_signals": {
+                tf: row["side"] for tf, row in available
+            },
+            "weighting": weights
+        })
+
+    confluence.sort(
+        key=lambda row: (row["side"] != "WAIT", row["agreement"]),
+        reverse=True
+    )
+
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "Binance public market data",
         "timeframes": output,
+        "confluence": confluence,
         "errors": errors[:20]
     }
 

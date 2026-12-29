@@ -216,6 +216,30 @@ button:hover{filter:brightness(1.2)}footer{padding:20px 0;color:var(--muted);fon
 
 <section class="card">
   <div class="top">
+    <h3>Multi-Timeframe Confluence</h3>
+    <span class="pill" id="confluenceStatus">CLOUD ENGINE</span>
+  </div>
+  <p class="small">Weighted trend agreement across 5m, 15m, 1h and 4h. Agreement is a technical alignment metric, not a win probability.</p>
+  <div class="grid">
+    <div><div class="muted">Aligned CALL</div><div class="metric green" id="confluenceCalls">--</div></div>
+    <div><div class="muted">Aligned PUT</div><div class="metric red" id="confluencePuts">--</div></div>
+    <div><div class="muted">WAIT / Conflict</div><div class="metric" id="confluenceWait">--</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>PAIR</th><th>DECISION</th><th>AGREEMENT</th><th>ACTIVE SIGNALS</th><th>5m</th><th>15m</th><th>1h</th><th>4h</th></tr>
+      </thead>
+      <tbody id="confluenceRows">
+        <tr><td colspan="8">Waiting for cloud confluence data.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" id="confluenceInfo">Requires at least 75% weighted agreement and two aligned active signals to show CALL or PUT.</p>
+</section>
+
+<section class="card">
+  <div class="top">
     <h3>ATR Smart Risk Engine</h3>
     <span class="pill">CLOUD CALCULATED</span>
   </div>
@@ -810,6 +834,34 @@ async function loadCloudSignals(){
 
     results=rows;
     renderMarkets();
+
+    const multi = Array.isArray(payload.confluence) ? payload.confluence : [];
+    const alignedCalls = multi.filter(x => x.side === 'CALL');
+    const alignedPuts = multi.filter(x => x.side === 'PUT');
+    const waiting = multi.filter(x => x.side === 'WAIT');
+
+    $('confluenceCalls').textContent = alignedCalls.length;
+    $('confluencePuts').textContent = alignedPuts.length;
+    $('confluenceWait').textContent = waiting.length;
+
+    $('confluenceRows').innerHTML = multi.slice(0, 30).map(x => {
+      const trend = tf => x.timeframe_trends && x.timeframe_trends[tf] || '--';
+      const signal = tf => x.timeframe_signals && x.timeframe_signals[tf] || '--';
+      return `<tr>
+        <td><b>${x.symbol}</b></td>
+        <td class="${x.side==='CALL'?'green':x.side==='PUT'?'red':'warn'}">${x.side}</td>
+        <td>${Number(x.agreement).toFixed(1)}%</td>
+        <td>${x.active_timeframe_signals}/${x.timeframes_available}</td>
+        <td>${trend('5m')} · ${signal('5m')}</td>
+        <td>${trend('15m')} · ${signal('15m')}</td>
+        <td>${trend('1h')} · ${signal('1h')}</td>
+        <td>${trend('4h')} · ${signal('4h')}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="8">No confluence data available.</td></tr>';
+
+    $('confluenceStatus').textContent = '● '+multi.length+' PAIRS';
+    $('confluenceInfo').textContent =
+      'Weighted technical alignment · 5m/15m/1h/4h · Updated '+new Date(payload.generated_at).toLocaleString();
 
     const riskSignals = rows.filter(x => x.side === 'CALL' || x.side === 'PUT');
     $('riskRows').innerHTML = riskSignals.slice(0, 20).map(x => `
