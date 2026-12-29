@@ -244,7 +244,7 @@ for item in completed:
 by_asset_timeframe_direction = {
     key: {
         **summarize(rows),
-        "evidence_status": "SUPPORTED_SAMPLE" if len(rows) >= 10 else "INSUFFICIENT_SAMPLE"
+        "evidence_status": "SUPPORTED_SAMPLE" if len(rows) >= 30 else "LIMITED_SAMPLE"
     }
     for key, rows in edge_groups.items()
 }
