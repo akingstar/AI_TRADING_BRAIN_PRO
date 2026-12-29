@@ -446,6 +446,18 @@ document.addEventListener("DOMContentLoaded",()=>{
     <div class="card"><div class="muted">Pending</div><div class="metric" id="journalPending">0</div></div>
     <div class="card"><div class="muted">Evaluated accuracy</div><div class="metric" id="journalAccuracy">—</div></div>
   </div>
+  <div class="controls" style="justify-content:flex-end;margin:10px 0">
+    <label>Filter results
+      <select id="journalFilter" onchange="renderSignalJournal()">
+        <option value="ALL">All signals</option>
+        <option value="PASS">PASS only</option>
+        <option value="FAIL">FAIL only</option>
+        <option value="PENDING">Pending only</option>
+        <option value="UNVERIFIED">Unverified only</option>
+        <option value="DRAW">Draw only</option>
+      </select>
+    </label>
+  </div>
   <div class="tablewrap">
     <table>
       <thead><tr><th>TIME</th><th>PAIR</th><th>TF</th><th>SIGNAL</th><th>ENTRY</th><th>SCORE</th><th>RESULT</th><th>EXIT</th><th>MOVE</th></tr></thead>
@@ -1255,7 +1267,12 @@ function renderSignalJournal(){
   if($('journalPending'))$('journalPending').textContent=pending;
   if($('journalAccuracy'))$('journalAccuracy').textContent=evaluated?((passed/evaluated)*100).toFixed(1)+'%':'—';
 
-  $('journalRows').innerHTML=signalJournal.slice(0,100).map(x=>{
+  const filter=$('journalFilter')?.value||'ALL';
+  const visibleSignals=signalJournal.filter(x=>{
+    const result=x.outcome||'UNVERIFIED';
+    return filter==='ALL'||result===filter;
+  }).slice(0,100);
+  $('journalRows').innerHTML=visibleSignals.map(x=>{
     const outcome=x.outcome||'UNVERIFIED';
     const color=outcome==='PASS'?'green':outcome==='FAIL'?'red':'';
     const move=Number.isFinite(Number(x.movePct))?((x.movePct>=0?'+':'')+Number(x.movePct).toFixed(3)+'%'):'—';
